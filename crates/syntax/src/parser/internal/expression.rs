@@ -242,21 +242,21 @@ where
             (T!["self"], _) if !is_call => Expression::Self_(self.expect_any_keyword()?),
             (T!["parent"], _) if !is_call => Expression::Parent(self.expect_any_keyword()?),
             (kind, _) if kind.is_construct() => self.parse_construct()?,
-            (T!["list"], Some(T!["("])) => Expression::List(self.parse_list()?),
-            (T!["new"], Some(T!["class" | "#["])) => Expression::AnonymousClass(self.parse_anonymous_class()?),
-            (T!["new"], Some(T!["static"])) => Expression::Instantiation(self.parse_instantiation()?),
-            (T!["new"], Some(kind)) if kind.is_modifier() => Expression::AnonymousClass(self.parse_anonymous_class()?),
-            (T!["new"], _) => Expression::Instantiation(self.parse_instantiation()?),
+            (T!["list"], Some(T!["("])) => Expression::List(self.arena.alloc(self.parse_list()?)),
+            (T!["new"], Some(T!["class" | "#["])) => Expression::AnonymousClass(self.arena.alloc(self.parse_anonymous_class()?)),
+            (T!["new"], Some(T!["static"])) => Expression::Instantiation(self.arena.alloc(self.parse_instantiation()?)),
+            (T!["new"], Some(kind)) if kind.is_modifier() => Expression::AnonymousClass(self.arena.alloc(self.parse_anonymous_class()?)),
+            (T!["new"], _) => Expression::Instantiation(self.arena.alloc(self.parse_instantiation()?)),
             (T!["throw"], _) => Expression::Throw(self.parse_throw()?),
-            (T!["yield"], _) => Expression::Yield(self.parse_yield()?),
-            (T!["\""] | T!["<<<"] | T!["`"], ..) => Expression::CompositeString(self.parse_string()?),
+            (T!["yield"], _) => Expression::Yield(self.arena.alloc(self.parse_yield()?)),
+            (T!["\""] | T!["<<<"] | T!["`"], ..) => Expression::CompositeString(self.arena.alloc(self.parse_string()?)),
             (T!["("], _) => Expression::Parenthesized(Parenthesized {
                 left_parenthesis: self.stream.eat_span(T!["("])?,
                 expression: self.parse_expression_with_precedence(Precedence::Lowest)?,
                 right_parenthesis: self.stream.eat_span(T![")"])?,
             }),
-            (T!["match"], Some(T!["("])) => Expression::Match(self.parse_match()?),
-            (T!["array"], Some(T!["("])) => Expression::LegacyArray(self.parse_legacy_array()?),
+            (T!["match"], Some(T!["("])) => Expression::Match(self.arena.alloc(self.parse_match()?)),
+            (T!["array"], Some(T!["("])) => Expression::LegacyArray(self.arena.alloc(self.parse_legacy_array()?)),
             (T!["["], _) => Expression::Array(self.parse_array()?),
             (T![Dollar | DollarLeftBrace | Variable], _) => Expression::Variable(self.parse_variable()?),
             (kind, _) if kind.is_magic_constant() => Expression::MagicConstant(self.parse_magic_constant()?),
@@ -335,10 +335,10 @@ where
 
         Ok(match (next.kind, after.map(|t| t.kind)) {
             (T!["function"], _) | (T!["static"], Some(T!["function"])) => {
-                self.arena.alloc(Expression::Closure(self.parse_closure_with_attributes(attributes)?))
+                self.arena.alloc(Expression::Closure(self.arena.alloc(self.parse_closure_with_attributes(attributes)?)))
             }
             (T!["fn"], _) | (T!["static"], Some(T!["fn"])) => {
-                self.arena.alloc(Expression::ArrowFunction(self.parse_arrow_function_with_attributes(attributes)?))
+                self.arena.alloc(Expression::ArrowFunction(self.arena.alloc(self.parse_arrow_function_with_attributes(attributes)?)))
             }
             _ => return Err(self.stream.unexpected(Some(next), &[T!["function"], T!["fn"], T!["static"]])),
         })
@@ -356,15 +356,15 @@ where
                 let partial_args = self.parse_partial_argument_list()?;
 
                 if partial_args.has_placeholders() {
-                    Expression::PartialApplication(PartialApplication::Function(FunctionPartialApplication {
+                    Expression::PartialApplication(self.arena.alloc(PartialApplication::Function(FunctionPartialApplication {
                         function: lhs,
                         argument_list: partial_args,
-                    }))
+                    })))
                 } else {
-                    Expression::Call(Call::Function(FunctionCall {
+                    Expression::Call(self.arena.alloc(Call::Function(FunctionCall {
                         function: lhs,
                         argument_list: partial_args.into_argument_list(self.arena),
-                    }))
+                    })))
                 }
             }
             T!["["] => {
@@ -406,51 +406,51 @@ where
                     let partial_args = self.parse_partial_argument_list()?;
 
                     if partial_args.has_placeholders() {
-                        Expression::PartialApplication(PartialApplication::StaticMethod(
+                        Expression::PartialApplication(self.arena.alloc(PartialApplication::StaticMethod(
                             StaticMethodPartialApplication {
                                 class: lhs,
                                 double_colon,
                                 method: selector,
                                 argument_list: partial_args,
                             },
-                        ))
+                        )))
                     } else {
-                        Expression::Call(Call::StaticMethod(StaticMethodCall {
+                        Expression::Call(self.arena.alloc(Call::StaticMethod(StaticMethodCall {
                             class: lhs,
                             double_colon,
                             method: selector,
                             argument_list: partial_args.into_argument_list(self.arena),
-                        }))
+                        })))
                     }
                 } else {
                     match selector {
                         ClassLikeMemberSelector::Identifier(local_identifier) => {
-                            Expression::Access(Access::ClassConstant(ClassConstantAccess {
+                            Expression::Access(self.arena.alloc(Access::ClassConstant(ClassConstantAccess {
                                 class: lhs,
                                 double_colon,
                                 constant: ClassLikeConstantSelector::Identifier(local_identifier),
-                            }))
+                            })))
                         }
                         ClassLikeMemberSelector::Expression(class_like_member_expression_selector) => {
-                            Expression::Access(Access::ClassConstant(ClassConstantAccess {
+                            Expression::Access(self.arena.alloc(Access::ClassConstant(ClassConstantAccess {
                                 class: lhs,
                                 double_colon,
                                 constant: ClassLikeConstantSelector::Expression(class_like_member_expression_selector),
-                            }))
+                            })))
                         }
                         ClassLikeMemberSelector::Missing(span) => {
-                            Expression::Access(Access::ClassConstant(ClassConstantAccess {
+                            Expression::Access(self.arena.alloc(Access::ClassConstant(ClassConstantAccess {
                                 class: lhs,
                                 double_colon,
                                 constant: ClassLikeConstantSelector::Missing(span),
-                            }))
+                            })))
                         }
                         ClassLikeMemberSelector::Variable(variable) => {
-                            Expression::Access(Access::StaticProperty(StaticPropertyAccess {
+                            Expression::Access(self.arena.alloc(Access::StaticProperty(StaticPropertyAccess {
                                 class: lhs,
                                 double_colon,
                                 property: variable,
-                            }))
+                            })))
                         }
                     }
                 }
@@ -463,22 +463,22 @@ where
                     let partial_args = self.parse_partial_argument_list()?;
 
                     if partial_args.has_placeholders() {
-                        Expression::PartialApplication(PartialApplication::Method(MethodPartialApplication {
+                        Expression::PartialApplication(self.arena.alloc(PartialApplication::Method(MethodPartialApplication {
                             object: lhs,
                             arrow,
                             method: selector,
                             argument_list: partial_args,
-                        }))
+                        })))
                     } else {
-                        Expression::Call(Call::Method(MethodCall {
+                        Expression::Call(self.arena.alloc(Call::Method(MethodCall {
                             object: lhs,
                             arrow,
                             method: selector,
                             argument_list: partial_args.into_argument_list(self.arena),
-                        }))
+                        })))
                     }
                 } else {
-                    Expression::Access(Access::Property(PropertyAccess { object: lhs, arrow, property: selector }))
+                    Expression::Access(self.arena.alloc(Access::Property(PropertyAccess { object: lhs, arrow, property: selector })))
                 }
             }
             T!["?->"] => {
@@ -486,18 +486,18 @@ where
                 let selector = self.parse_classlike_member_selector()?;
 
                 if Precedence::CallDim > precedence && matches!(self.stream.peek_kind(0)?, Some(T!["("])) {
-                    Expression::Call(Call::NullSafeMethod(NullSafeMethodCall {
+                    Expression::Call(self.arena.alloc(Call::NullSafeMethod(NullSafeMethodCall {
                         object: lhs,
                         question_mark_arrow,
                         method: selector,
                         argument_list: self.parse_argument_list()?,
-                    }))
+                    })))
                 } else {
-                    Expression::Access(Access::NullSafeProperty(NullSafePropertyAccess {
+                    Expression::Access(self.arena.alloc(Access::NullSafeProperty(NullSafePropertyAccess {
                         object: lhs,
                         question_mark_arrow,
                         property: selector,
-                    }))
+                    })))
                 }
             }
             T!["++"] => Expression::UnaryPostfix(UnaryPostfix {

@@ -67,13 +67,13 @@ where
         };
 
         if partial_args.has_placeholders() {
-            return Ok(Expression::PartialApplication(PartialApplication::Function(FunctionPartialApplication {
+            return Ok(Expression::PartialApplication(self.arena.alloc(PartialApplication::Function(FunctionPartialApplication {
                 function: self.arena.alloc(Expression::Identifier(Identifier::Local(LocalIdentifier {
                     span: clone.span,
                     value: clone.value,
                 }))),
                 argument_list: partial_args,
-            })));
+            }))));
         }
 
         // Empty arguments case: clone() with no args is a function call
@@ -85,13 +85,13 @@ where
             );
 
         if is_function_call {
-            return Ok(Expression::Call(Call::Function(FunctionCall {
+            return Ok(Expression::Call(self.arena.alloc(Call::Function(FunctionCall {
                 function: self.arena.alloc(Expression::Identifier(Identifier::Local(LocalIdentifier {
                     span: clone.span,
                     value: clone.value,
                 }))),
                 argument_list: partial_args.into_argument_list(self.arena),
-            })));
+            }))));
         }
 
         // At this point we know there's exactly one argument without ellipsis

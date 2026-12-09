@@ -338,7 +338,15 @@ impl<A: Allocator + ?Sized> Arena for A {
         T: Copy,
     {
         let mut vec = Vec::with_capacity_in(src.len(), self);
-        vec.extend_from_slice(src);
+        // `extend_from_slice` do allocator-api2 copia elemento a elemento; a
+        // cópia de `Copy` é a de bytes.
+        // SAFETY: `vec` acabou de reservar `src.len()` elementos numa alocação
+        // nova, que não se sobrepõe a `src`, e `T: Copy` faz da cópia de bytes
+        // um valor válido.
+        unsafe {
+            core::ptr::copy_nonoverlapping(src.as_ptr(), vec.as_mut_ptr(), src.len());
+            vec.set_len(src.len());
+        }
         vec.leak()
     }
 

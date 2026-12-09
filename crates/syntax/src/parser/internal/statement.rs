@@ -60,7 +60,7 @@ where
                     T!["fn"] => Statement::Expression(ExpressionStatement {
                         expression: {
                             self.arena.alloc(Expression::ArrowFunction(
-                                self.parse_arrow_function_with_attributes(attributes)?,
+                                self.arena.alloc(self.parse_arrow_function_with_attributes(attributes)?),
                             ))
                         },
                         terminator: self.parse_terminator()?,
@@ -68,14 +68,14 @@ where
                     T!["static"] if maybe_after == Some(T!["fn"]) => Statement::Expression(ExpressionStatement {
                         expression: {
                             self.arena.alloc(Expression::ArrowFunction(
-                                self.parse_arrow_function_with_attributes(attributes)?,
+                                self.arena.alloc(self.parse_arrow_function_with_attributes(attributes)?),
                             ))
                         },
                         terminator: self.parse_terminator()?,
                     }),
                     T!["static"] if maybe_after == Some(T!["function"]) => Statement::Expression(ExpressionStatement {
                         expression: {
-                            self.arena.alloc(Expression::Closure(self.parse_closure_with_attributes(attributes)?))
+                            self.arena.alloc(Expression::Closure(self.arena.alloc(self.parse_closure_with_attributes(attributes)?)))
                         },
                         terminator: self.parse_terminator()?,
                     }),
@@ -149,7 +149,7 @@ where
         Ok(match (self.stream.peek_kind(1)?, self.stream.lookahead(2)?.map(|t| t.kind)) {
             // if the next token is `(` or `&` followed by `(`, then we know this is a closure
             (Some(T!["("]), _) | (Some(T!["&"]), Some(T!["("])) => Statement::Expression(ExpressionStatement {
-                expression: { self.arena.alloc(Expression::Closure(self.parse_closure_with_attributes(attributes)?)) },
+                expression: { self.arena.alloc(Expression::Closure(self.arena.alloc(self.parse_closure_with_attributes(attributes)?))) },
                 terminator: self.parse_terminator()?,
             }),
             _ => {
