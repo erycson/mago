@@ -5,6 +5,9 @@ use mago_database::file::FileId;
 use mago_database::file::HasFileId;
 use mago_syntax_core::input::Input;
 
+use mago_span::Position;
+
+use crate::cst::Block;
 use crate::cst::Program;
 use crate::cst::sequence::Sequence;
 use crate::error::ParseError;
@@ -213,4 +216,57 @@ where
 {
     let source_text = arena.alloc_slice_copy(content);
     Parser::new(arena, file_id, source_text, settings).parse(source_text, file_id)
+}
+
+/// Parses one `{ ... }` block that starts at byte `offset` of `source_text`, already in PHP
+/// mode, with spans absolute in `source_text` (the same spans a whole-file parse gives).
+///
+/// Used to parse a function body later than its declaration. A block that does not end
+/// cleanly, or carries any parse error, returns the errors.
+pub fn parse_block_at<'arena, A>(
+    arena: &'arena A,
+    file_id: FileId,
+    source_text: &'arena [u8],
+    offset: u32,
+    settings: ParserSettings,
+) -> Result<&'arena Block<'arena>, &'arena [ParseError]>
+where
+    A: Arena,
+{
+    let start = (offset as usize).min(source_text.len());
+    let input = Input::anchored_at(file_id, &source_text[start..], Position::new(offset));
+    let lexer = Lexer::scripting(input, settings.lexer);
+    let stream = TokenStream::new(arena, lexer, None);
+    let mut parser = Parser { arena, state: State::default(), stream, errors: Vec::new_in(arena) };
+    match parser.parse_block() {
+        Ok(block) if parser.errors.is_empty() => Ok(arena.alloc(block)),
+        Ok(_) => Err(parser.errors.leak()),
+        Err(error) => {
+            parser.errors.push(error);
+            Err(parser.errors.leak())
+        }
+    }
+}
+#[cfg(test)]
+mod block_at_tests {
+    use super::*;
+    use crate::cst::Statement;
+
+    #[test]
+    fn a_body_parsed_later_has_the_spans_of_the_whole_file() {
+        let arena = LocalArena::new();
+        let source: &[u8] = b"<?php\r\n$a = 1;\nfunction f($x) {\n    return \"{$x}\" . <<<T\n  t\n  T;\n}\n";
+        let file_id = FileId::new(b"t.php");
+        let program = parse_file_content(&arena, file_id, source);
+        assert!(program.errors.is_empty());
+        let Some(Statement::Function(function)) = program.statements.iter().find(|s| matches!(s, Statement::Function(_))) else {
+            panic!("no function");
+        };
+        let whole = &function.body;
+        let text = arena.alloc_slice_copy(source);
+        let later = parse_block_at(&arena, file_id, text, whole.left_brace.start.offset, ParserSettings::default())
+            .unwrap_or_else(|_| panic!("errors"));
+        assert_eq!(format!("{whole:?}"), format!("{later:?}"));
+        assert!(parse_block_at(&arena, file_id, text, whole.left_brace.start.offset + 1, ParserSettings::default()).is_err());
+    }
 }
