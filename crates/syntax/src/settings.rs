@@ -10,11 +10,17 @@ pub struct LexerSettings {
     pub enable_short_tags: bool,
 }
 
+/// Observes every significant token (no trivia) as the parser pulls it from
+/// the lexer, in source order, folding what it learns into the facts.
+pub type TokenHook = fn(&mut crate::token::TokenFacts, crate::token::TokenKind, &[u8]);
+
 /// Settings for the parser.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ParserSettings {
     /// Settings for the lexer.
     pub lexer: LexerSettings,
+    /// Called for each significant token; the result lands in `Program::token_facts`.
+    pub token_hook: Option<TokenHook>,
 }
 
 impl Default for LexerSettings {

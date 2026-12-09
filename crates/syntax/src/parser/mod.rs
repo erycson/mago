@@ -62,7 +62,7 @@ where
     pub fn new(arena: &'arena A, file_id: FileId, content: &'input [u8], settings: ParserSettings) -> Self {
         let input = Input::new(file_id, content);
         let lexer = Lexer::new(input, settings.lexer);
-        let stream = TokenStream::new(arena, lexer);
+        let stream = TokenStream::new(arena, lexer, settings.token_hook);
 
         Self { arena, state: State::default(), stream, errors: Vec::new_in(arena) }
     }
@@ -123,6 +123,7 @@ where
             file_id,
             source_text,
             statements: Sequence::new(statements),
+            token_facts: self.stream.facts(),
             trivia: self.stream.get_trivia(),
             errors: self.errors.leak(),
         })

@@ -30,6 +30,7 @@ pub struct Program<'arena> {
     pub trivia: Sequence<'arena, Trivia<'arena>>,
     pub statements: Sequence<'arena, Statement<'arena>>,
     pub errors: &'arena [ParseError],
+    pub token_facts: crate::token::TokenFacts,
 }
 
 impl Program<'_> {

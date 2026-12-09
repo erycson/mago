@@ -282,6 +282,14 @@ pub struct Token<'src> {
     pub value: &'src [u8],
 }
 
+/// What a [`crate::settings::TokenHook`] gathered over one parse. The words
+/// mean whatever the hook makes them mean; without a hook they stay zero.
+#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct TokenFacts {
+    pub words: [u64; 6],
+}
+
 impl HasPosition for Token<'_> {
     #[inline]
     fn position(&self) -> Position {

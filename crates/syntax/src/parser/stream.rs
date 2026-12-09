@@ -15,7 +15,9 @@ use crate::error::Expected;
 use crate::error::ParseError;
 use crate::error::SyntaxError;
 use crate::lexer::Lexer;
+use crate::settings::TokenHook;
 use crate::token::Token;
+use crate::token::TokenFacts;
 use crate::token::TokenKind;
 
 #[derive(Debug)]
@@ -30,13 +32,15 @@ where
     trivia: Vec<'arena, Token<'input>, A>,
     position: Position,
     file_id: FileId,
+    hook: Option<TokenHook>,
+    facts: TokenFacts,
 }
 
 impl<'input, 'arena, A> TokenStream<'input, 'arena, A>
 where
     A: Arena,
 {
-    pub fn new(arena: &'arena A, lexer: Lexer<'input>) -> TokenStream<'input, 'arena, A> {
+    pub fn new(arena: &'arena A, lexer: Lexer<'input>, hook: Option<TokenHook>) -> TokenStream<'input, 'arena, A> {
         let position = lexer.current_position();
         let file_id_cached = lexer.file_id();
 
@@ -47,6 +51,8 @@ where
             trivia: Vec::new_in(arena),
             position,
             file_id: file_id_cached,
+            hook,
+            facts: TokenFacts::default(),
         }
     }
 
@@ -279,6 +285,13 @@ where
         )
     }
 
+    /// What the token hook gathered so far.
+    #[inline]
+    #[must_use]
+    pub const fn facts(&self) -> TokenFacts {
+        self.facts
+    }
+
     /// Fills the token buffer until at least `n` tokens are available, unless the lexer returns EOF.
     ///
     /// Trivia tokens are collected separately and are not stored in the main token buffer.
@@ -300,6 +313,9 @@ where
                     if token.kind.is_trivia() {
                         self.trivia.push(token);
                         continue;
+                    }
+                    if let Some(hook) = self.hook {
+                        hook(&mut self.facts, token.kind, token.value);
                     }
                     self.buffer.push_back(token);
                 }
