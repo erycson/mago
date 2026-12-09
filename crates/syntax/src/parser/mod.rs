@@ -7,8 +7,8 @@ use mago_syntax_core::input::Input;
 
 use mago_span::Position;
 
-use crate::cst::Block;
 use crate::cst::Program;
+use crate::cst::Statement;
 use crate::cst::sequence::Sequence;
 use crate::error::ParseError;
 use crate::lexer::Lexer;
@@ -218,18 +218,18 @@ where
     Parser::new(arena, file_id, source_text, settings).parse(source_text, file_id)
 }
 
-/// Parses one `{ ... }` block that starts at byte `offset` of `source_text`, already in PHP
-/// mode, with spans absolute in `source_text` (the same spans a whole-file parse gives).
+/// Parses the statement that starts at byte `offset` of `source_text` (a function declaration,
+/// for one), already in PHP mode, with spans absolute in `source_text` — the same spans a
+/// whole-file parse gives. Used to lower a function body later than its declaration.
 ///
-/// Used to parse a function body later than its declaration. A block that does not end
-/// cleanly, or carries any parse error, returns the errors.
-pub fn parse_block_at<'arena, A>(
+/// Any parse error returns the errors.
+pub fn parse_statement_at<'arena, A>(
     arena: &'arena A,
     file_id: FileId,
     source_text: &'arena [u8],
     offset: u32,
     settings: ParserSettings,
-) -> Result<&'arena Block<'arena>, &'arena [ParseError]>
+) -> Result<&'arena Statement<'arena>, &'arena [ParseError]>
 where
     A: Arena,
 {
@@ -238,8 +238,8 @@ where
     let lexer = Lexer::scripting(input, settings.lexer);
     let stream = TokenStream::new(arena, lexer, None);
     let mut parser = Parser { arena, state: State::default(), stream, errors: Vec::new_in(arena) };
-    match parser.parse_block() {
-        Ok(block) if parser.errors.is_empty() => Ok(arena.alloc(block)),
+    match parser.parse_statement() {
+        Ok(statement) if parser.errors.is_empty() => Ok(arena.alloc(statement)),
         Ok(_) => Err(parser.errors.leak()),
         Err(error) => {
             parser.errors.push(error);
@@ -248,25 +248,24 @@ where
     }
 }
 #[cfg(test)]
-mod block_at_tests {
+mod statement_at_tests {
     use super::*;
-    use crate::cst::Statement;
 
     #[test]
-    fn a_body_parsed_later_has_the_spans_of_the_whole_file() {
+    fn a_function_parsed_later_has_the_spans_of_the_whole_file() {
         let arena = LocalArena::new();
-        let source: &[u8] = b"<?php\r\n$a = 1;\nfunction f($x) {\n    return \"{$x}\" . <<<T\n  t\n  T;\n}\n";
+        let source: &[u8] = b"<?php\r\n$a = 1;\nfunction f(&$x, int ...$y): string {\n    return \"{$x}\" . <<<T\n  t\n  T;\n}\n$b = 2;\n";
         let file_id = FileId::new(b"t.php");
         let program = parse_file_content(&arena, file_id, source);
         assert!(program.errors.is_empty());
-        let Some(Statement::Function(function)) = program.statements.iter().find(|s| matches!(s, Statement::Function(_))) else {
+        let Some(whole) = program.statements.iter().find(|s| matches!(s, Statement::Function(_))) else {
             panic!("no function");
         };
-        let whole = &function.body;
         let text = arena.alloc_slice_copy(source);
-        let later = parse_block_at(&arena, file_id, text, whole.left_brace.start.offset, ParserSettings::default())
+        let start = mago_span::HasSpan::span(whole).start.offset;
+        let later = parse_statement_at(&arena, file_id, text, start, ParserSettings::default())
             .unwrap_or_else(|_| panic!("errors"));
         assert_eq!(format!("{whole:?}"), format!("{later:?}"));
-        assert!(parse_block_at(&arena, file_id, text, whole.left_brace.start.offset + 1, ParserSettings::default()).is_err());
+        assert!(parse_statement_at(&arena, file_id, text, start + 3, ParserSettings::default()).is_err());
     }
 }
