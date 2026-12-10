@@ -1,5 +1,8 @@
+use mago_span::HasSpan;
+
 use crate::T;
 use crate::cst::cst::AttributeList;
+use crate::cst::cst::BodyFacts;
 use crate::cst::cst::HookedProperty;
 use crate::cst::cst::Modifier;
 use crate::cst::cst::PlainProperty;
@@ -17,6 +20,7 @@ use crate::cst::sequence::Sequence;
 use crate::cst::sequence::TokenSeparatedSequence;
 use crate::error::ParseError;
 use crate::parser::Parser;
+use crate::parser::internal::body_facts::YieldFrame;
 use mago_allocator::prelude::*;
 
 impl<'arena, A> Parser<'_, 'arena, A>
@@ -123,22 +127,33 @@ where
     }
 
     fn parse_property_hook(&mut self) -> Result<PropertyHook<'arena>, ParseError> {
+        let attribute_lists = self.parse_attribute_list_sequence()?;
+        let ampersand = if self.stream.is_at(T!["&"])? { Some(self.stream.eat_span(T!["&"])?) } else { None };
+        let modifiers = self.parse_modifier_sequence()?;
+        let name = self.parse_local_identifier()?;
+        let parameter_list = self.parse_optional_function_like_parameter_list()?;
+        let (body, facts) = self.parse_property_hook_body()?;
+
         Ok(PropertyHook {
-            attribute_lists: self.parse_attribute_list_sequence()?,
-            ampersand: if self.stream.is_at(T!["&"])? { Some(self.stream.eat_span(T!["&"])?) } else { None },
-            modifiers: self.parse_modifier_sequence()?,
-            name: self.parse_local_identifier()?,
-            parameter_list: self.parse_optional_function_like_parameter_list()?,
-            body: self.parse_property_hook_body()?,
+            attribute_lists,
+            ampersand,
+            modifiers,
+            name,
+            parameter_list,
+            body,
+            facts,
         })
     }
 
-    fn parse_property_hook_body(&mut self) -> Result<PropertyHookBody<'arena>, ParseError> {
+    fn parse_property_hook_body(&mut self) -> Result<(PropertyHookBody<'arena>, BodyFacts), ParseError> {
         let next = self.stream.lookahead(0)?.ok_or_else(|| self.stream.unexpected(None, &[]))?;
 
         Ok(match next.kind {
-            T![";"] => PropertyHookBody::Abstract(self.parse_property_hook_abstract_body()?),
-            T!["{"] | T!["=>"] => PropertyHookBody::Concrete(self.parse_property_hook_concrete_body()?),
+            T![";"] => (PropertyHookBody::Abstract(self.parse_property_hook_abstract_body()?), BodyFacts::default()),
+            T!["{"] | T!["=>"] => {
+                let (body, facts) = self.parse_property_hook_concrete_body()?;
+                (PropertyHookBody::Concrete(body), facts)
+            }
             _ => return Err(self.stream.unexpected(Some(next), T![";", "{", "=>"])),
         })
     }
@@ -147,23 +162,33 @@ where
         Ok(PropertyHookAbstractBody { semicolon: self.stream.eat_span(T![";"])? })
     }
 
-    fn parse_property_hook_concrete_body(&mut self) -> Result<PropertyHookConcreteBody<'arena>, ParseError> {
+    fn parse_property_hook_concrete_body(&mut self) -> Result<(PropertyHookConcreteBody<'arena>, BodyFacts), ParseError> {
         let next = self.stream.lookahead(0)?.ok_or_else(|| self.stream.unexpected(None, &[]))?;
 
         Ok(match next.kind {
-            T!["{"] => PropertyHookConcreteBody::Block(self.parse_block()?),
-            T!["=>"] => PropertyHookConcreteBody::Expression(self.parse_property_hook_concrete_expression_body()?),
+            T!["{"] => {
+                let (block, facts) = self.parse_body_block()?;
+                (PropertyHookConcreteBody::Block(block), facts)
+            }
+            T!["=>"] => {
+                let (body, facts) = self.parse_property_hook_concrete_expression_body()?;
+                (PropertyHookConcreteBody::Expression(body), facts)
+            }
             _ => return Err(self.stream.unexpected(Some(next), T!["{", "=>"])),
         })
     }
 
     fn parse_property_hook_concrete_expression_body(
         &mut self,
-    ) -> Result<PropertyHookConcreteExpressionBody<'arena>, ParseError> {
-        Ok(PropertyHookConcreteExpressionBody {
-            arrow: self.stream.eat_span(T!["=>"])?,
-            expression: self.parse_expression()?,
-            semicolon: self.stream.eat_span(T![";"])?,
-        })
+    ) -> Result<(PropertyHookConcreteExpressionBody<'arena>, BodyFacts), ParseError> {
+        self.state.yield_frames.push(YieldFrame::default());
+        let arrow = self.stream.eat_span(T!["=>"]);
+        let expression = self.parse_expression();
+        let frame = self.state.yield_frames.pop().unwrap_or_default();
+        let arrow = arrow?;
+        let expression = expression?;
+        let facts = frame.expression_facts(expression.span());
+        let semicolon = self.stream.eat_span(T![";"])?;
+        Ok((PropertyHookConcreteExpressionBody { arrow, expression, semicolon }, facts))
     }
 }

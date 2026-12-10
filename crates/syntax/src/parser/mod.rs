@@ -27,6 +27,10 @@ const MAX_RECURSION_DEPTH: u16 = 512;
 pub struct State {
     pub within_string_interpolation: bool,
     pub recursion_depth: u16,
+    /// One frame per function-like body being parsed, the innermost last.
+    pub(crate) yield_frames: std::vec::Vec<internal::body_facts::YieldFrame>,
+    /// Offsets of the magic constant tokens and of the closure keywords, in the order read.
+    pub(crate) magic_targets: std::vec::Vec<u32>,
 }
 
 /// The main parser for PHP source code.
@@ -87,6 +91,7 @@ where
 
     /// Parses and returns the program AST.
     fn parse(mut self, source_text: &'arena [u8], file_id: FileId) -> &'arena Program<'arena> {
+        self.state.yield_frames.push(internal::body_facts::YieldFrame::default());
         let mut statements = Vec::new_in(self.arena);
 
         loop {
@@ -122,13 +127,26 @@ where
             }
         }
 
+        let frame = self.state.yield_frames.pop().unwrap_or_default();
+        let statements = Sequence::new(statements);
+        let body_facts = frame.statement_facts(&statements);
+
+        let mut offsets = std::mem::take(&mut self.state.magic_targets);
+        offsets.sort_unstable();
+        let mut magic_targets = Vec::new_in(self.arena);
+        for offset in offsets {
+            magic_targets.push(offset);
+        }
+
         self.arena.alloc(Program {
             file_id,
             source_text,
-            statements: Sequence::new(statements),
+            statements,
             token_facts: self.stream.take_facts(),
             trivia: self.stream.get_trivia(),
             errors: self.errors.leak(),
+            magic_targets: Sequence::new(magic_targets),
+            body_facts,
         })
     }
 }

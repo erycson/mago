@@ -1,5 +1,6 @@
 use crate::T;
 use crate::cst::cst::AttributeList;
+use crate::cst::cst::BodyFacts;
 use crate::cst::cst::Method;
 use crate::cst::cst::MethodAbstractBody;
 use crate::cst::cst::MethodBody;
@@ -18,22 +19,36 @@ where
         attributes: Sequence<'arena, AttributeList<'arena>>,
         modifiers: Sequence<'arena, Modifier<'arena>>,
     ) -> Result<Method<'arena>, ParseError> {
+        let function = self.expect_keyword(T!["function"])?;
+        let ampersand = if self.stream.is_at(T!["&"])? { Some(self.stream.eat_span(T!["&"])?) } else { None };
+        let name = self.parse_local_identifier()?;
+        let parameter_list = self.parse_function_like_parameter_list()?;
+        let return_type_hint = self.parse_optional_function_like_return_type_hint()?;
+        let (body, facts) = self.parse_method_body()?;
+
         Ok(Method {
             attribute_lists: attributes,
             modifiers,
-            function: self.expect_keyword(T!["function"])?,
-            ampersand: if self.stream.is_at(T!["&"])? { Some(self.stream.eat_span(T!["&"])?) } else { None },
-            name: self.parse_local_identifier()?,
-            parameter_list: self.parse_function_like_parameter_list()?,
-            return_type_hint: self.parse_optional_function_like_return_type_hint()?,
-            body: self.parse_method_body()?,
+            function,
+            ampersand,
+            name,
+            parameter_list,
+            return_type_hint,
+            body,
+            facts,
         })
     }
 
-    fn parse_method_body(&mut self) -> Result<MethodBody<'arena>, ParseError> {
+    fn parse_method_body(&mut self) -> Result<(MethodBody<'arena>, BodyFacts), ParseError> {
         Ok(match self.stream.peek_kind(0)? {
-            Some(T![";" | "?>"]) => MethodBody::Abstract(MethodAbstractBody { terminator: self.parse_terminator()? }),
-            _ => MethodBody::Concrete(self.parse_block()?),
+            Some(T![";" | "?>"]) => {
+                let terminator = self.parse_terminator()?;
+                (MethodBody::Abstract(MethodAbstractBody { terminator }), BodyFacts::default())
+            }
+            _ => {
+                let (block, facts) = self.parse_body_block()?;
+                (MethodBody::Concrete(block), facts)
+            }
         })
     }
 }

@@ -3,9 +3,11 @@ use mago_span::Span;
 
 use crate::cst::cst::attribute::AttributeList;
 use crate::cst::cst::expression::Expression;
+use crate::cst::cst::function_like::body_facts::BodyFacts;
 use crate::cst::cst::function_like::parameter::FunctionLikeParameterList;
 use crate::cst::cst::function_like::r#return::FunctionLikeReturnTypeHint;
 use crate::cst::cst::keyword::Keyword;
+use crate::cst::cst::variable::DirectVariable;
 use crate::cst::sequence::Sequence;
 
 /// Represents an arrow function in PHP.
@@ -28,6 +30,9 @@ pub struct ArrowFunction<'arena> {
     pub return_type_hint: Option<FunctionLikeReturnTypeHint<'arena>>,
     pub arrow: Span,
     pub expression: &'arena Expression<'arena>,
+    /// The variables the body reads from the enclosing scope, in order of first read.
+    pub captures: Sequence<'arena, DirectVariable<'arena>>,
+    pub facts: BodyFacts,
 }
 
 impl HasSpan for ArrowFunction<'_> {

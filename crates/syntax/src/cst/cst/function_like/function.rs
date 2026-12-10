@@ -3,6 +3,7 @@ use mago_span::Span;
 
 use crate::cst::cst::attribute::AttributeList;
 use crate::cst::cst::block::Block;
+use crate::cst::cst::function_like::body_facts::BodyFacts;
 use crate::cst::cst::function_like::parameter::FunctionLikeParameterList;
 use crate::cst::cst::function_like::r#return::FunctionLikeReturnTypeHint;
 use crate::cst::cst::identifier::LocalIdentifier;
@@ -30,6 +31,7 @@ pub struct Function<'arena> {
     pub parameter_list: FunctionLikeParameterList<'arena>,
     pub return_type_hint: Option<FunctionLikeReturnTypeHint<'arena>>,
     pub body: Block<'arena>,
+    pub facts: BodyFacts,
 }
 
 impl HasSpan for Function<'_> {

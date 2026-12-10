@@ -16,15 +16,25 @@ where
         &mut self,
         attributes: Sequence<'arena, AttributeList<'arena>>,
     ) -> Result<Closure<'arena>, ParseError> {
+        let r#static = self.maybe_expect_keyword(T!["static"])?;
+        let function = self.expect_keyword(T!["function"])?;
+        self.state.magic_targets.push(function.span.start.offset);
+        let ampersand = if self.stream.is_at(T!["&"])? { Some(self.stream.eat_span(T!["&"])?) } else { None };
+        let parameter_list = self.parse_function_like_parameter_list()?;
+        let use_clause = self.parse_optional_closure_use_clause()?;
+        let return_type_hint = self.parse_optional_function_like_return_type_hint()?;
+        let (body, facts) = self.parse_body_block()?;
+
         Ok(Closure {
             attribute_lists: attributes,
-            r#static: self.maybe_expect_keyword(T!["static"])?,
-            function: self.expect_keyword(T!["function"])?,
-            ampersand: if self.stream.is_at(T!["&"])? { Some(self.stream.eat_span(T!["&"])?) } else { None },
-            parameter_list: self.parse_function_like_parameter_list()?,
-            use_clause: self.parse_optional_closure_use_clause()?,
-            return_type_hint: self.parse_optional_function_like_return_type_hint()?,
-            body: self.parse_block()?,
+            r#static,
+            function,
+            ampersand,
+            parameter_list,
+            use_clause,
+            return_type_hint,
+            body,
+            facts,
         })
     }
 

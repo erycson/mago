@@ -31,6 +31,11 @@ pub struct Program<'arena> {
     pub statements: Sequence<'arena, Statement<'arena>>,
     pub errors: &'arena [ParseError],
     pub token_facts: crate::token::TokenFacts,
+    /// Byte offsets, in order, of the magic constant tokens and of the `function` and `fn`
+    /// keywords that open a closure: every node the frontend has to visit to name a site.
+    pub magic_targets: Sequence<'arena, u32>,
+    /// The facts of the file's top-level statements, read when the file is lowered as one body.
+    pub body_facts: BodyFacts,
 }
 
 impl Program<'_> {

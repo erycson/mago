@@ -16,6 +16,17 @@ where
     A: Arena,
 {
     pub(crate) fn parse_yield(&mut self) -> Result<Yield<'arena>, ParseError> {
+        let parsed = self.parse_yield_expression()?;
+        let (offset, yield_from) = match &parsed {
+            Yield::Value(value) => (value.r#yield.span.start.offset, false),
+            Yield::Pair(pair) => (pair.r#yield.span.start.offset, false),
+            Yield::From(from) => (from.r#yield.span.start.offset, true),
+        };
+        self.note_yield(offset, yield_from);
+        Ok(parsed)
+    }
+
+    fn parse_yield_expression(&mut self) -> Result<Yield<'arena>, ParseError> {
         let r#yield = self.expect_keyword(T!["yield"])?;
         let Some(next) = self.stream.lookahead(0)? else {
             return Ok(Yield::Value(YieldValue { r#yield, value: None }));

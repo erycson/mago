@@ -10,6 +10,7 @@ where
 {
     pub(crate) fn parse_magic_constant(&mut self) -> Result<MagicConstant<'arena>, ParseError> {
         let token = self.stream.lookahead(0)?.ok_or_else(|| self.stream.unexpected(None, &[]))?;
+        self.state.magic_targets.push(token.start.offset);
 
         Ok(match token.kind {
             T!["__CLASS__"] => MagicConstant::Class(self.parse_local_identifier()?),
