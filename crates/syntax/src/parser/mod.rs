@@ -247,6 +247,33 @@ where
         }
     }
 }
+
+/// [`parse_statement_at`] for a class-like member (a method, for one): the member that starts
+/// at byte `offset`, with absolute spans. Used to lower a method body later than its class.
+pub fn parse_class_member_at<'arena, A>(
+    arena: &'arena A,
+    file_id: FileId,
+    source_text: &'arena [u8],
+    offset: u32,
+    settings: ParserSettings,
+) -> Result<&'arena crate::cst::ClassLikeMember<'arena>, &'arena [ParseError]>
+where
+    A: Arena,
+{
+    let start = (offset as usize).min(source_text.len());
+    let input = Input::anchored_at(file_id, &source_text[start..], Position::new(offset));
+    let lexer = Lexer::scripting(input, settings.lexer);
+    let stream = TokenStream::new(arena, lexer, None);
+    let mut parser = Parser { arena, state: State::default(), stream, errors: Vec::new_in(arena) };
+    match parser.parse_classlike_member() {
+        Ok(member) if parser.errors.is_empty() => Ok(arena.alloc(member)),
+        Ok(_) => Err(parser.errors.leak()),
+        Err(error) => {
+            parser.errors.push(error);
+            Err(parser.errors.leak())
+        }
+    }
+}
 #[cfg(test)]
 mod statement_at_tests {
     use super::*;
