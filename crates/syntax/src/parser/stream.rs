@@ -285,11 +285,11 @@ where
         )
     }
 
-    /// What the token hook gathered so far.
+    /// Hands over what the token hook gathered; the stream keeps none of it.
     #[inline]
     #[must_use]
-    pub const fn facts(&self) -> TokenFacts {
-        self.facts
+    pub fn take_facts(&mut self) -> TokenFacts {
+        core::mem::take(&mut self.facts)
     }
 
     /// Fills the token buffer until at least `n` tokens are available, unless the lexer returns EOF.
@@ -315,7 +315,7 @@ where
                         continue;
                     }
                     if let Some(hook) = self.hook {
-                        hook(&mut self.facts, token.kind, token.value);
+                        hook(&mut self.facts, token.kind, token.start.offset, token.value);
                     }
                     self.buffer.push_back(token);
                 }

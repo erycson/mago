@@ -283,11 +283,15 @@ pub struct Token<'src> {
 }
 
 /// What a [`crate::settings::TokenHook`] gathered over one parse. The words
-/// mean whatever the hook makes them mean; without a hook they stay zero.
-#[derive(Debug, Clone, Copy, Default, Eq, PartialEq, Hash, PartialOrd, Ord)]
+/// and the sites mean whatever the hook makes them mean; without a hook they
+/// stay zero and `None`.
+#[derive(Debug, Clone, Default, Eq, PartialEq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct TokenFacts {
     pub words: [u64; 6],
+    /// What the hook recorded per token, as `(start offset, bits)`, in source
+    /// order. `None` when the hook never ran over a token.
+    pub sites: Option<Vec<(u32, u64)>>,
 }
 
 impl HasPosition for Token<'_> {

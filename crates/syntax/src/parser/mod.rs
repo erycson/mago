@@ -126,7 +126,7 @@ where
             file_id,
             source_text,
             statements: Sequence::new(statements),
-            token_facts: self.stream.facts(),
+            token_facts: self.stream.take_facts(),
             trivia: self.stream.get_trivia(),
             errors: self.errors.leak(),
         })

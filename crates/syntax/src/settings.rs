@@ -11,8 +11,9 @@ pub struct LexerSettings {
 }
 
 /// Observes every significant token (no trivia) as the parser pulls it from
-/// the lexer, in source order, folding what it learns into the facts.
-pub type TokenHook = fn(&mut crate::token::TokenFacts, crate::token::TokenKind, &[u8]);
+/// the lexer, in source order, folding what it learns into the facts. The
+/// `u32` is the token's start offset, the one its spans begin with.
+pub type TokenHook = fn(&mut crate::token::TokenFacts, crate::token::TokenKind, u32, &[u8]);
 
 /// Settings for the parser.
 #[derive(Debug, Clone, Copy, Default)]
