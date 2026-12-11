@@ -17,6 +17,8 @@ use mago_allocator::prelude::*;
 pub(crate) struct YieldFrame {
     first_yield: Option<u32>,
     first_yield_from: Option<u32>,
+    has_static: bool,
+    has_unset: bool,
 }
 
 impl YieldFrame {
@@ -25,6 +27,8 @@ impl YieldFrame {
         BodyFacts {
             first_yield: self.first_yield.and_then(|offset| statement_at(statements, offset)),
             first_yield_from: self.first_yield_from.and_then(|offset| statement_at(statements, offset)),
+            has_static: self.has_static,
+            has_unset: self.has_unset,
         }
     }
 
@@ -33,6 +37,8 @@ impl YieldFrame {
         BodyFacts {
             first_yield: self.first_yield.map(|_| span),
             first_yield_from: self.first_yield_from.map(|_| span),
+            has_static: self.has_static,
+            has_unset: self.has_unset,
         }
     }
 }
@@ -48,6 +54,17 @@ where
             frame.first_yield.get_or_insert(offset);
             if from {
                 frame.first_yield_from.get_or_insert(offset);
+            }
+        }
+    }
+
+    /// Records a static variable statement (`unset` when `unset`) in the innermost body.
+    pub(crate) fn note_statement_kind(&mut self, unset: bool) {
+        if let Some(frame) = self.state.yield_frames.last_mut() {
+            if unset {
+                frame.has_unset = true;
+            } else {
+                frame.has_static = true;
             }
         }
     }

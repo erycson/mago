@@ -106,6 +106,7 @@ where
             T!["function"] => self.parse_closure_or_function(Sequence::empty())?,
             T!["global"] => Statement::Global(self.parse_global()?),
             T!["static"] if matches!(self.stream.peek_kind(1)?, Some(T!["$variable"])) => {
+                self.note_statement_kind(false);
                 Statement::Static(self.parse_static()?)
             }
             kind if kind.is_modifier()
@@ -127,7 +128,10 @@ where
             T!["do"] => Statement::DoWhile(self.parse_do_while()?),
             T!["continue"] => Statement::Continue(self.parse_continue()?),
             T!["break"] => Statement::Break(self.parse_break()?),
-            T!["unset"] => Statement::Unset(self.parse_unset()?),
+            T!["unset"] => {
+                self.note_statement_kind(true);
+                Statement::Unset(self.parse_unset()?)
+            }
             T!["{"] => Statement::Block(self.parse_block()?),
             T!["try"] => Statement::Try(self.parse_try()?),
             T!["echo"] => Statement::Echo(self.parse_echo()?),

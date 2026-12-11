@@ -12,4 +12,8 @@ pub struct BodyFacts {
     /// The first top-level statement of the body that contains a `yield from`. For an arrow
     /// function, the span of its expression.
     pub first_yield_from: Option<Span>,
+    /// The body holds a `static` variable statement of its own (not inside a nested body).
+    pub has_static: bool,
+    /// The body holds an `unset` statement of its own (not inside a nested body).
+    pub has_unset: bool,
 }
