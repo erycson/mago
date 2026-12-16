@@ -17,6 +17,7 @@ use crate::settings::ParserSettings;
 
 mod internal;
 
+pub mod cursor;
 pub mod stream;
 
 /// Maximum recursion depth for expression parsing.

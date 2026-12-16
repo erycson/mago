@@ -20,6 +20,30 @@ use crate::token::Token;
 use crate::token::TokenFacts;
 use crate::token::TokenKind;
 
+/// What a stream holds outside its arena, so parsing can go on in another one.
+#[derive(Debug)]
+pub(crate) struct Suspended<'input> {
+    lexer: Lexer<'input>,
+    buffer: LookaheadBuf<Token<'input>, 16>,
+    position: Position,
+    file_id: FileId,
+    hook: Option<TokenHook>,
+    facts: TokenFacts,
+}
+
+impl<'input> Suspended<'input> {
+    pub(crate) fn new(lexer: Lexer<'input>, hook: Option<TokenHook>) -> Self {
+        let position = lexer.current_position();
+        let file_id = lexer.file_id();
+
+        Self { lexer, buffer: LookaheadBuf::new(), position, file_id, hook, facts: TokenFacts::default() }
+    }
+
+    pub(crate) fn take_facts(&mut self) -> TokenFacts {
+        core::mem::take(&mut self.facts)
+    }
+}
+
 #[derive(Debug)]
 pub struct TokenStream<'input, 'arena, A>
 where
@@ -54,6 +78,19 @@ where
             hook,
             facts: TokenFacts::default(),
         }
+    }
+
+    pub(crate) fn resume(arena: &'arena A, suspended: Suspended<'input>) -> Self {
+        let Suspended { lexer, buffer, position, file_id, hook, facts } = suspended;
+
+        Self { arena, lexer, buffer, trivia: Vec::new_in(arena), position, file_id, hook, facts }
+    }
+
+    /// Drops the arena: the trivia not taken with [`Self::get_trivia`] goes with it.
+    pub(crate) fn suspend(self) -> Suspended<'input> {
+        let Self { lexer, buffer, position, file_id, hook, facts, .. } = self;
+
+        Suspended { lexer, buffer, position, file_id, hook, facts }
     }
 
     /// Returns the current position of the stream within the source file.

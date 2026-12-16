@@ -1,4 +1,5 @@
 use crate::T;
+use crate::cst::cst::Block;
 use crate::cst::cst::Namespace;
 use crate::cst::cst::NamespaceBody;
 use crate::cst::cst::NamespaceImplicitBody;
@@ -18,6 +19,30 @@ where
             _ => Some(self.parse_identifier()?),
         };
         let body = self.parse_namespace_body()?;
+
+        Ok(Namespace { namespace, name, body })
+    }
+
+    /// The namespace up to the `;` or the `{`, with an empty body: the cursor reads the
+    /// statements one by one.
+    pub(crate) fn parse_namespace_header(&mut self) -> Result<Namespace<'arena>, ParseError> {
+        let namespace = self.expect_keyword(T!["namespace"])?;
+        let name = match self.stream.peek_kind(0)? {
+            Some(T![";" | "?>" | "{"]) => None,
+            _ => Some(self.parse_identifier()?),
+        };
+        let body = match self.stream.peek_kind(0)? {
+            Some(T!["{"]) => {
+                let left_brace = self.stream.eat_span(T!["{"])?;
+                let statements = Sequence::new(self.new_vec());
+                NamespaceBody::BraceDelimited(Block { left_brace, statements, right_brace: left_brace })
+            }
+            _ => {
+                let terminator = self.parse_terminator()?;
+                let statements = Sequence::new(self.new_vec());
+                NamespaceBody::Implicit(NamespaceImplicitBody { terminator, statements })
+            }
+        };
 
         Ok(Namespace { namespace, name, body })
     }
