@@ -56,6 +56,27 @@ fn byte_at(bytes: &[u8], index: usize) -> u8 {
     bytes.get(index).copied().unwrap_or(0)
 }
 
+/// The offset of the first byte at or after `from` that is not a space or a tab: the only blanks the PHP
+/// scanner allows in a cast.
+#[inline(always)]
+fn blanks_end(bytes: &[u8], from: usize) -> usize {
+    from + bytes.iter().skip(from).take_while(|&&byte| byte == b' ' || byte == b'\t').count()
+}
+
+/// The length of the cast `word` (such as `(int)`) that starts at `pos`, or `None` if the input is not that
+/// cast: spaces and tabs may go between the parentheses and the type word, never inside it.
+fn cast_length(bytes: &[u8], pos: usize, word: &[u8]) -> Option<usize> {
+    let name = word.get(1..word.len().saturating_sub(1))?;
+    let start = blanks_end(bytes, pos + 1);
+    let end = start + name.len();
+    if !bytes.get(start..end)?.eq_ignore_ascii_case(name) {
+        return None;
+    }
+
+    let close = blanks_end(bytes, end);
+    (bytes.get(close) == Some(&b')')).then_some(close + 1 - pos)
+}
+
 impl<'input> Lexer<'input> {
     /// Scans the next token of the script mode. The caller has checked that the input is not at its end.
     #[inline(never)]
@@ -204,11 +225,8 @@ impl<'input> Lexer<'input> {
             }
             b'\'' | b'"' => return self.quoted_string(pos, first),
             b'(' => {
-                // A cast is the parenthesis, a type word and the closing parenthesis, with blanks around the word.
-                let mut next = pos + 1;
-                while bytes.get(next).is_some_and(u8::is_ascii_whitespace) {
-                    next += 1;
-                }
+                // A cast is the parenthesis, a type word and the closing parenthesis, with spaces and tabs around the word.
+                let next = blanks_end(bytes, pos + 1);
 
                 let casts = casts_starting_with(bytes.get(next).map_or(0, |byte| byte | 0x20));
                 if casts.is_empty() {
@@ -429,10 +447,10 @@ impl<'input> Lexer<'input> {
     /// A cast at `pos`, or the parenthesis alone if none of `casts` matches.
     #[inline(never)]
     fn cast(&mut self, pos: usize, casts: &[(&[u8], TokenKind)]) -> Scanned<'input> {
-        self.input.set_offset(pos);
+        let bytes = self.input.as_bytes();
 
         for &(word, kind) in casts {
-            if let Some(length) = self.input.match_sequence_ignore_whitespace(word, true) {
+            if let Some(length) = cast_length(bytes, pos, word) {
                 return self.token_at(kind, pos, length);
             }
         }

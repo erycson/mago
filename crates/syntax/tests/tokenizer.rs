@@ -116,6 +116,36 @@ fn test_casts() -> Result<(), SyntaxError> {
     })
 }
 
+/// The PHP scanner reads a cast as `"(" [ \t]* type [ \t]* ")"`: no other blank, and none inside the type word.
+#[test]
+fn test_cast_blanks_are_only_spaces_and_tabs_around_the_word() {
+    let first_after_blank = |code: &[u8]| {
+        let mut lexer = Lexer::new(Input::new(FileId::zero(), code), LexerSettings::default());
+        let mut kinds = Vec::new();
+        while let Some(Ok(token)) = lexer.advance() {
+            kinds.push(token.kind);
+        }
+
+        kinds[2]
+    };
+
+    assert_eq!(first_after_blank(b"<?php ( \tInT\t ) 1"), TokenKind::IntCast);
+    assert_eq!(first_after_blank(b"<?php (STRING)"), TokenKind::StringCast);
+
+    for code in [
+        &b"<?php (i n t) 1"[..],
+        b"<?php (in\tt) 1",
+        b"<?php (\nint) 1",
+        b"<?php (\r\nint) 1",
+        b"<?php (int\n) 1",
+        b"<?php (int\x0c) 1",
+        b"<?php (int",
+        b"<?php (int  ",
+    ] {
+        assert_eq!(first_after_blank(code), TokenKind::LeftParenthesis, "{:?}", String::from_utf8_lossy(code));
+    }
+}
+
 #[test]
 fn test_empty_multiline_comments() -> Result<(), SyntaxError> {
     let code = b"<?php /**/ /***/ ?>";
