@@ -2,6 +2,7 @@
 
 use std::collections::VecDeque;
 use std::fmt::Debug;
+use std::sync::LazyLock;
 
 use memchr::memchr2;
 use memchr::memmem;
@@ -1436,8 +1437,10 @@ fn read_until_end_of_brace_interpolation(input: &Input, from: usize) -> u32 {
 /// Returns Some(length) including the closing */, or None if unterminated.
 #[inline]
 fn scan_multi_line_comment(bytes: &[u8]) -> Option<usize> {
-    // Use SIMD to find */ quickly
-    memmem::find(bytes, b"*/").map(|pos| pos + 2)
+    // The searcher for `*/` is built once: `memmem::find` would build it again for every comment.
+    static CLOSER: LazyLock<memmem::Finder<'static>> = LazyLock::new(|| memmem::Finder::new(b"*/"));
+
+    CLOSER.find(bytes).map(|pos| pos + 2)
 }
 
 /// Scan a single-line comment using SIMD-accelerated search.
