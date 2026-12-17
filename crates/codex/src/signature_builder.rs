@@ -41,7 +41,7 @@ pub fn build_file_signature<'arena>(
     program: &'arena Program<'arena>,
     resolved_names: &'arena ResolvedNames<'arena>,
 ) -> FileSignature {
-    let mut builder = SignatureBuilder::new(file, resolved_names, program.trivia.nodes);
+    let mut builder = SignatureBuilder::new(file, resolved_names, program.source_text, program.trivia.nodes);
     builder.walk_program(program, &mut ());
 
     let hash = program.fingerprint(resolved_names, &builder.fingerprint_options);
@@ -60,8 +60,13 @@ struct SignatureBuilder<'file, 'arena> {
 }
 
 impl<'file, 'arena> SignatureBuilder<'file, 'arena> {
-    fn new(file: &'file File, resolved_names: &'arena ResolvedNames<'arena>, trivia: &'arena [Trivia<'arena>]) -> Self {
-        let fingerprint_options = FingerprintOptions::default().with_trivia_context(trivia);
+    fn new(
+        file: &'file File,
+        resolved_names: &'arena ResolvedNames<'arena>,
+        source: &'arena [u8],
+        trivia: &'arena [Trivia<'arena>],
+    ) -> Self {
+        let fingerprint_options = FingerprintOptions::default().with_trivia_context(source, trivia);
         let sig_only_options = FingerprintOptions { signature_only: true, ..fingerprint_options };
 
         Self {

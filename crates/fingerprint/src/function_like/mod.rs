@@ -84,7 +84,7 @@ impl Fingerprintable for Function<'_> {
         H: std::hash::Hasher,
     {
         if let Some(trivia) = options.trivia_context {
-            for t in PrecedingDocblocks::new(trivia, self.span().start.offset)
+            for t in PrecedingDocblocks::new(options.source, trivia, self.span().start.offset)
                 .important_only(options.important_comment_patterns)
             {
                 t.value.hash(hasher);

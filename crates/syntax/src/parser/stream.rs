@@ -36,7 +36,14 @@ impl<'input> Suspended<'input> {
         let position = lexer.current_position();
         let file_id = lexer.file_id();
 
-        Self { lexer, buffer: LookaheadBuf::new(), position, file_id, hook, facts: TokenFacts::default() }
+        Self {
+            lexer: lexer.skipping_whitespace(),
+            buffer: LookaheadBuf::new(),
+            position,
+            file_id,
+            hook,
+            facts: TokenFacts::default(),
+        }
     }
 
     pub(crate) fn take_facts(&mut self) -> TokenFacts {
@@ -53,7 +60,7 @@ where
     arena: &'arena A,
     lexer: Lexer<'input>,
     buffer: LookaheadBuf<Token<'input>, 16>,
-    trivia: Vec<'arena, Token<'input>, A>,
+    trivia: Vec<'arena, Trivia<'arena>, A>,
     position: Position,
     file_id: FileId,
     hook: Option<TokenHook>,
@@ -70,7 +77,7 @@ where
 
         TokenStream {
             arena,
-            lexer,
+            lexer: lexer.skipping_whitespace(),
             buffer: LookaheadBuf::new(),
             trivia: Vec::new_in(arena),
             position,
@@ -296,30 +303,7 @@ where
     /// Consumes the comments collected by the lexer and returns them.
     #[inline]
     pub fn get_trivia(&mut self) -> Sequence<'arena, Trivia<'arena>> {
-        let mut tokens = Vec::new_in(self.arena);
-        std::mem::swap(&mut self.trivia, &mut tokens);
-
-        let file_id = self.file_id();
-        Sequence::new(
-            tokens
-                .into_iter()
-                .filter_map(|token| {
-                    let span = token.span_for(file_id);
-                    let kind = match token.kind {
-                        TokenKind::Whitespace => TriviaKind::WhiteSpace,
-                        TokenKind::HashComment => TriviaKind::HashComment,
-                        TokenKind::SingleLineComment => TriviaKind::SingleLineComment,
-                        TokenKind::MultiLineComment => TriviaKind::MultiLineComment,
-                        TokenKind::DocBlockComment => TriviaKind::DocBlockComment,
-                        // Tokens collected into `self.trivia` are guaranteed by `fill_buffer_slow`
-                        // to satisfy `kind.is_trivia()`; any non-trivia kind here is a parser bug
-                        // and the safe response is to drop it rather than panic.
-                        _ => return None,
-                    };
-                    Some(Trivia { kind, span, value: token.value })
-                })
-                .collect_in(self.arena),
-        )
+        Sequence::new(std::mem::replace(&mut self.trivia, Vec::new_in(self.arena)))
     }
 
     /// Hands over what the token hook gathered; the stream keeps none of it.
@@ -348,7 +332,7 @@ where
                 Some(result) => {
                     let token = result?;
                     if token.kind.is_trivia() {
-                        self.trivia.push(token);
+                        self.keep_comment(token);
                         continue;
                     }
                     if let Some(hook) = self.hook {
@@ -361,6 +345,19 @@ where
         }
 
         Ok(Some(n))
+    }
+
+    /// Keeps a comment for [`Self::get_trivia`]; the blanks the lexer still returns are dropped.
+    fn keep_comment(&mut self, token: Token<'input>) {
+        let kind = match token.kind {
+            TokenKind::HashComment => TriviaKind::HashComment,
+            TokenKind::SingleLineComment => TriviaKind::SingleLineComment,
+            TokenKind::MultiLineComment => TriviaKind::MultiLineComment,
+            TokenKind::DocBlockComment => TriviaKind::DocBlockComment,
+            _ => return,
+        };
+
+        self.trivia.push(Trivia { kind, span: token.span_for(self.file_id), value: token.value });
     }
 }
 

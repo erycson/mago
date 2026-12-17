@@ -1,6 +1,7 @@
 use indoc::indoc;
 use mago_allocator::Arena;
 use mago_span::HasSpan;
+use mago_span::Position;
 use mago_span::Span;
 use schemars::JsonSchema;
 
@@ -10,7 +11,6 @@ use mago_reporting::Level;
 use mago_syntax::comments::comment_lines;
 use mago_syntax::cst::Node;
 use mago_syntax::cst::NodeKind;
-use mago_syntax::cst::TriviaKind;
 use mago_text_edit::TextEdit;
 
 use crate::category::Category;
@@ -105,7 +105,7 @@ impl LintRule for NoEmptyCommentRule {
 
         // Keep track of ongoing blocks of single line comments and only complain about empty
         // single line comments if they are at the start or end of such a block
-        let mut current_block = None;
+        let mut current_block: Option<(_, Position)> = None;
         let mut pending = Vec::new();
         let mut submit = |pending: &mut Vec<Span>| {
             for span in pending.drain(..) {
@@ -123,7 +123,12 @@ impl LintRule for NoEmptyCommentRule {
         for trivia in &program.trivia {
             // Check if we're still in the same block of single line comments
             if let Some((kind, end)) = &mut current_block {
-                if (trivia.kind == *kind || trivia.kind == TriviaKind::WhiteSpace) && trivia.start_position() == *end {
+                // The program keeps no trivia for blanks: the comments are one block when only blanks lie between them.
+                let only_blanks = program
+                    .source_text
+                    .get(end.offset as usize..trivia.start_position().offset as usize)
+                    .is_some_and(|gap| gap.iter().all(|&b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C)));
+                if trivia.kind == *kind && only_blanks {
                     *end = trivia.end_position();
                 } else {
                     current_block = None;

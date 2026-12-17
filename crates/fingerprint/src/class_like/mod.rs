@@ -504,7 +504,7 @@ impl Fingerprintable for Method<'_> {
         H: std::hash::Hasher,
     {
         if let Some(trivia) = options.trivia_context {
-            for t in PrecedingDocblocks::new(trivia, self.span().start.offset)
+            for t in PrecedingDocblocks::new(options.source, trivia, self.span().start.offset)
                 .important_only(options.important_comment_patterns)
             {
                 t.value.hash(hasher);
@@ -561,7 +561,7 @@ impl Fingerprintable for Class<'_> {
         H: std::hash::Hasher,
     {
         if let Some(trivia) = options.trivia_context {
-            for t in PrecedingDocblocks::new(trivia, self.span().start.offset)
+            for t in PrecedingDocblocks::new(options.source, trivia, self.span().start.offset)
                 .important_only(options.important_comment_patterns)
             {
                 t.value.hash(hasher);
@@ -592,7 +592,7 @@ impl Fingerprintable for Interface<'_> {
         H: std::hash::Hasher,
     {
         if let Some(trivia) = options.trivia_context {
-            for t in PrecedingDocblocks::new(trivia, self.span().start.offset)
+            for t in PrecedingDocblocks::new(options.source, trivia, self.span().start.offset)
                 .important_only(options.important_comment_patterns)
             {
                 t.value.hash(hasher);
@@ -621,7 +621,7 @@ impl Fingerprintable for Trait<'_> {
         H: std::hash::Hasher,
     {
         if let Some(trivia) = options.trivia_context {
-            for t in PrecedingDocblocks::new(trivia, self.span().start.offset)
+            for t in PrecedingDocblocks::new(options.source, trivia, self.span().start.offset)
                 .important_only(options.important_comment_patterns)
             {
                 t.value.hash(hasher);
@@ -649,7 +649,7 @@ impl Fingerprintable for Enum<'_> {
         H: std::hash::Hasher,
     {
         if let Some(trivia) = options.trivia_context {
-            for t in PrecedingDocblocks::new(trivia, self.span().start.offset)
+            for t in PrecedingDocblocks::new(options.source, trivia, self.span().start.offset)
                 .important_only(options.important_comment_patterns)
             {
                 t.value.hash(hasher);

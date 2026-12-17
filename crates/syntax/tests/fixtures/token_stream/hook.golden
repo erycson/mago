@@ -1,0 +1,174 @@
+error_handling_eof_error.php: whole 2 tokens a511d63abbc1dd85 errors 1
+error_handling_eof_error.php: steps [1, 1]
+error_handling_lexer_errors.php: whole 5 tokens 3572d5d83a4c194a errors 1
+error_handling_lexer_errors.php: steps [1, 4, 0]
+error_handling_recovery.php: whole 10 tokens 221f11ddb1be1f4d errors 3
+error_handling_recovery.php: steps [1, 4]
+expr_alternative_array_syntax.php: whole 64 tokens 1c79d0c5705151eb errors 22
+expr_alternative_array_syntax.php: steps [1, 2]
+expr_fetch_and_call_args.php: whole 31 tokens 59b2d09d8e3f8a66 errors 5
+expr_fetch_and_call_args.php: steps [1, 4, 5, 7, 4]
+expr_first_class_callables.php: whole 45 tokens fd9195dc626e176b errors 4
+expr_first_class_callables.php: steps [1, 5, 7, 7, 6]
+expr_new_without_class.php: whole 3 tokens d7c71e2447eebc25 errors 2
+expr_new_without_class.php: steps [1, 2]
+expr_uvs_global_non_simple_var_error.php: whole 7 tokens e3fef76e8f59f35a errors 3
+expr_uvs_global_non_simple_var_error.php: steps [1, 4]
+hello_world.php: whole 31 tokens 9afdc8046e494dcf errors 0
+hello_world.php: steps [1, 7, 17, 6, 0]
+scalar_encapsed_neg_var_offset.php: whole 47 tokens 9d9501a1c4d2e322 errors 6
+scalar_encapsed_neg_var_offset.php: steps [1, 9, 9, 9, 9, 8]
+scalar_float.php: whole 29 tokens 9bd34b1c0ca962d7 errors 1
+scalar_float.php: steps [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 0]
+scalar_int.php: whole 33 tokens 0deea3567fb6f28f errors 14
+scalar_int.php: steps [1, 2, 2, 4]
+scalar_invalid_octal.php: whole 1 tokens 42667e8836b405ae errors 1
+scalar_invalid_octal.php: steps [1, 0]
+scalar_number_separators.php: whole 37 tokens 2494e30a53b1ee51 errors 8
+scalar_number_separators.php: steps [1, 2, 2, 2, 2, 2, 2, 2]
+stmt_class_short_echo_as_identifier.php: whole 17 tokens ec807f6b93c5a19d errors 8
+stmt_class_short_echo_as_identifier.php: steps [1, 15]
+stmt_halt_compiler_invalid_syntax.php: whole 4 tokens 4fccd07973b5d382 errors 1
+stmt_halt_compiler_invalid_syntax.php: steps [1, 3]
+stmt_halt_compiler_outermost_scope.php: whole 11 tokens afdc6ac402276e04 errors 1
+stmt_halt_compiler_outermost_scope.php: steps [1, 10]
+stmt_namespace_group_use_errors.php: whole 14 tokens 284f5d7abc0830b2 errors 1
+stmt_namespace_group_use_errors.php: steps [1, 7]
+comments-0: whole 23 tokens d326c64fcbb9ab1a errors 0
+comments-0: steps [1, 4, 4, 14, 0]
+comments-1: whole 12 tokens 86dfbf9bf830a94a errors 0
+comments-1: steps [1, 1, 1, 1, 4, 0, 4, 0, 0]
+comments-2: whole 17 tokens 4843231356cc2f07 errors 0
+comments-2: steps [1, 10, 6, 0]
+comments-3: whole 5 tokens 21be302478832439 errors 0
+comments-3: steps [1, 4, 0]
+comments-4: whole 5 tokens 297cc845616ce2a4 errors 0
+comments-4: steps [1, 4, 0]
+comments-5: whole 21 tokens d21ce7299cae638b errors 0
+comments-5: steps [1, 20, 0]
+comments-6: whole 19 tokens 485ec40cee2b0e95 errors 0
+comments-6: steps [1, 1, 15, 1, 1, 0]
+comments-7: whole 27 tokens 912399c53c693731 errors 0
+comments-7: steps [1, 26, 0]
+comments-8: whole 1 tokens 42667e8836b405ae errors 0
+comments-8: steps [1, 0]
+comments-9: whole 0 tokens 0000000000000000 errors 0
+comments-9: steps [0]
+comments-10: whole 2 tokens 01e1480a4239361b errors 0
+comments-10: steps [1, 1, 0]
+error-0: whole 5 tokens 00010f6040dc701c errors 1
+error-0: steps [1, 4]
+error-1: whole 4 tokens b34c5e121cd79ed8 errors 2
+error-1: steps [1, 3]
+error-2: whole 2 tokens d672e489c70677ec errors 2
+error-2: steps [1, 1]
+error-3: whole 8 tokens 6779ab310ca178c3 errors 2
+error-3: steps [1, 6, 1]
+error-4: whole 6 tokens f75cf8deb9b150ee errors 3
+error-4: steps [1, 2]
+error-5: whole 2 tokens 42e7e8d0b4efdcf4 errors 1
+error-5: steps [1, 1]
+error-6: whole 4 tokens e440b621d0bf0819 errors 2
+error-6: steps [1, 3]
+error-7: whole 2 tokens 40abf236b275dd2c errors 1
+error-7: steps [1, 1]
+error-8: whole 3 tokens 47f6b1b0618fec8c errors 1
+error-8: steps [1, 2]
+error-9: whole 4 tokens 01f0cb6d56a12c83 errors 1
+error-9: steps [1, 3]
+error-10: whole 12 tokens c9777a5f9b69faa6 errors 1
+error-10: steps [1, 11]
+error-11: whole 2 tokens 6f958d58c23f10a0 errors 1
+error-11: steps [1, 1]
+error-12: whole 4 tokens 186e4029fdfa85b7 errors 2
+error-12: steps [1, 3]
+error-13: whole 7 tokens a491f0fd54e98d74 errors 3
+error-13: steps [1, 6]
+error-14: whole 7 tokens 2d9a1de7fa49fbcd errors 0
+error-14: steps [1, 6, 0]
+error-15: whole 4 tokens b34850987588aab1 errors 1
+error-15: steps [1, 3]
+error-16: whole 4 tokens 77caa46d9421e580 errors 1
+error-16: steps [1, 3]
+error-17: whole 5 tokens 3702206d65a19c2e errors 1
+error-17: steps [1, 4]
+error-18: whole 8 tokens 99b44dd26317b086 errors 0
+error-18: steps [1, 7, 0]
+error-19: whole 6 tokens fdb84f376629fd59 errors 0
+error-19: steps [1, 3, 1, 1, 0]
+error-20: whole 4 tokens c90ad1f8ceb2e1c1 errors 2
+error-20: steps [1, 3]
+error-21: whole 3 tokens 4ca130078fd47ed6 errors 1
+error-21: steps [1, 2]
+error-22: whole 9 tokens f061fe875ef69ff8 errors 1
+error-22: steps [1, 8]
+error-23: whole 8 tokens 180f5a1122f5f183 errors 2
+error-23: steps [1, 6]
+error-24: whole 9 tokens 468824deea516f25 errors 2
+error-24: steps [1, 8]
+error-25: whole 3 tokens 486406bcf101da56 errors 1
+error-25: steps [1, 2]
+error-26: whole 4 tokens 83d0ccb6b0ed2904 errors 1
+error-26: steps [1, 3]
+error-27: whole 9 tokens a27d8ece5080bdd4 errors 0
+error-27: steps [1, 8, 0]
+error-28: whole 3 tokens 13ce6b319b285a88 errors 0
+error-28: steps [1, 2, 0]
+error-29: whole 7 tokens 94faef819452ea14 errors 1
+error-29: steps [1, 6]
+error-30: whole 3 tokens fc142e233e6108a1 errors 1
+error-30: steps [1, 2]
+error-31: whole 3 tokens 5268d33b155e19a5 errors 1
+error-31: steps [1, 2]
+error-32: whole 4 tokens a85447505775d02f errors 0
+error-32: steps [1, 3, 0]
+error-33: whole 7 tokens fb98012a0afe70bd errors 2
+error-33: steps [1, 6]
+error-34: whole 5 tokens 08843fc36720cbd1 errors 2
+error-34: steps [1, 4]
+error-35: whole 3 tokens 615eb8f8b8d0850f errors 1
+error-35: steps [1, 2]
+error-36: whole 7 tokens 9bfcbc0d4e26684e errors 2
+error-36: steps [1, 6]
+error-37: whole 4 tokens 5262fb013afaabd5 errors 3
+error-37: steps [1, 2]
+error-38: whole 8 tokens 3550fdd13e4843a2 errors 2
+error-38: steps [1, 6]
+error-39: whole 4 tokens ac82d3e7533e78ad errors 1
+error-39: steps [1, 3]
+error-40: whole 2 tokens a0f3f9ebcbb58318 errors 1
+error-40: steps [1, 1]
+error-41: whole 1 tokens 42667e8836b405ae errors 1
+error-41: steps [1, 0]
+error-42: whole 4 tokens 02d4b0c3bab192fe errors 2
+error-42: steps [1, 3]
+error-43: whole 4 tokens ccaa68671776e72a errors 1
+error-43: steps [1, 2]
+error-44: whole 5 tokens 74990459122a5da4 errors 1
+error-44: steps [1, 2]
+error-45: whole 3 tokens 542bed2fd9732673 errors 2
+error-45: steps [1, 1]
+error-46: whole 2 tokens 40abf236b275dd2c errors 2
+error-46: steps [1, 1]
+error-47: whole 3 tokens 947d95bbe0debe9c errors 1
+error-47: steps [1, 1]
+error-48: whole 3 tokens 614efa04db58b0c8 errors 1
+error-48: steps [1, 2, 0]
+error-49: whole 2 tokens ecbd1e49cfa4b11e errors 2
+error-49: steps [1, 1]
+error-50: whole 6 tokens 9f45fc2fa454269a errors 1
+error-50: steps [1, 4]
+error-51: whole 5 tokens db3fb6e50d982271 errors 1
+error-51: steps [1, 4]
+error-52: whole 3 tokens 4d6b8aba8356c265 errors 1
+error-52: steps [1, 2]
+error-53: whole 6 tokens 8a20338fff2d2192 errors 1
+error-53: steps [1, 5]
+error-54: whole 10 tokens 20ef90cd26515a90 errors 1
+error-54: steps [1, 9]
+error-55: whole 6 tokens ddf35259e5b4511e errors 1
+error-55: steps [1, 3]
+error-56: whole 7 tokens b580a41830ac5557 errors 1
+error-56: steps [1, 6]
+big: whole 21921 tokens 7c7cd653234b2d14 errors 280
+big: steps [1, 3, 5]

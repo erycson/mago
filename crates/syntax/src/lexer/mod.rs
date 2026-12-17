@@ -87,6 +87,8 @@ pub struct Lexer<'input> {
     brace_interpolating: bool,
     var_offset_depth: u32,
     expect_string_varname: bool,
+    /// Whether blanks between the tokens of a script are skipped instead of returned as `Whitespace`.
+    skip_whitespace: bool,
     /// Buffer for tokens during string interpolation.
     buffer: VecDeque<Token<'input>>,
 }
@@ -116,6 +118,7 @@ impl<'input> Lexer<'input> {
             brace_interpolating: false,
             var_offset_depth: 0,
             expect_string_varname: false,
+            skip_whitespace: false,
             buffer: VecDeque::with_capacity(Self::BUFFER_INITIAL_CAPACITY),
         }
     }
@@ -140,8 +143,20 @@ impl<'input> Lexer<'input> {
             brace_interpolating: false,
             var_offset_depth: 0,
             expect_string_varname: false,
+            skip_whitespace: false,
             buffer: VecDeque::with_capacity(Self::BUFFER_INITIAL_CAPACITY),
         }
+    }
+
+    /// Makes the lexer skip the blanks between the tokens of a script rather than return them as
+    /// `Whitespace` tokens: the parser discards them, so it never has to see them.
+    ///
+    /// Blanks inside a string, a heredoc or after `__halt_compiler` are still returned.
+    #[inline]
+    #[must_use]
+    pub fn skipping_whitespace(mut self) -> Self {
+        self.skip_whitespace = true;
+        self
     }
 
     /// Check if the lexer has reached the end of the input.
@@ -327,7 +342,7 @@ impl<'input> Lexer<'input> {
                 Some(Ok(self.token(TokenKind::InlineText, buffer, start, end)))
             }
             LexerMode::Script => {
-                let start = self.input.current_position();
+                let mut start = self.input.current_position();
 
                 if self.expect_string_varname {
                     self.expect_string_varname = false;
@@ -340,12 +355,21 @@ impl<'input> Lexer<'input> {
 
                 let whitespaces = self.input.consume_whitespaces();
                 if !whitespaces.is_empty() {
-                    return Some(Ok(self.token(
-                        TokenKind::Whitespace,
-                        whitespaces,
-                        start,
-                        self.input.current_position(),
-                    )));
+                    // An interpolation counts the tokens it lexes up to its end offset: it keeps them all.
+                    if !self.skip_whitespace || self.interpolating {
+                        return Some(Ok(self.token(
+                            TokenKind::Whitespace,
+                            whitespaces,
+                            start,
+                            self.input.current_position(),
+                        )));
+                    }
+
+                    if self.input.has_reached_eof() {
+                        return None;
+                    }
+
+                    start = self.input.current_position();
                 }
 
                 let Some(&first_byte) = self.input.read(1).first() else {

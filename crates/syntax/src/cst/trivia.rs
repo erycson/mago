@@ -11,6 +11,7 @@ use crate::cst::Sequence;
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 #[cfg_attr(feature = "serde", serde(tag = "type", content = "value"))]
 pub enum TriviaKind {
+    /// Not produced by the parser: it keeps comments only, and the blanks between them are read from the source.
     WhiteSpace,
     SingleLineComment,
     MultiLineComment,
@@ -20,8 +21,8 @@ pub enum TriviaKind {
 
 /// Represents a trivia.
 ///
-/// A trivia is a piece of information that is not part of the syntax tree,
-/// such as comments and white spaces.
+/// A trivia is a piece of information that is not part of the syntax tree:
+/// the comments of the program, in the order of the source.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Trivia<'arena> {

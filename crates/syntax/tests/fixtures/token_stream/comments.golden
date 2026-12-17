@@ -1,0 +1,96 @@
+== 0 "<?php\n\t$a  =\t1 ;  // line\r\n/* block */ $b=2;#hash\n\n/** doc */\nfunction f( $x ,\n $y ) {\n    return $x /* mid */ + $y; // tail\n}\n"
+errors 0
+  SingleLineComment 18..25 "// line"
+  MultiLineComment 27..38 "/* block */"
+  HashComment 44..49 "#hash"
+  DocBlockComment 51..61 "/** doc */"
+  MultiLineComment 101..110 "/* mid */"
+  SingleLineComment 117..124 "// tail"
+step 0
+step 1
+step 2
+  SingleLineComment 18..25 "// line"
+  MultiLineComment 27..38 "/* block */"
+step 3
+  HashComment 44..49 "#hash"
+  DocBlockComment 51..61 "/** doc */"
+  MultiLineComment 101..110 "/* mid */"
+  SingleLineComment 117..124 "// tail"
+== 1 "<?php /*a*//*b*/ /** c */ // d\n# e\n?>text <?php /* f */ echo 1 ?>\n<?= $a /* g */ ?>\n"
+errors 0
+  MultiLineComment 6..11 "/*a*/"
+  MultiLineComment 11..16 "/*b*/"
+  DocBlockComment 17..25 "/** c */"
+  SingleLineComment 26..30 "// d"
+  HashComment 31..34 "# e"
+  MultiLineComment 48..55 "/* f */"
+  MultiLineComment 73..80 "/* g */"
+step 0
+step 1
+  MultiLineComment 6..11 "/*a*/"
+  MultiLineComment 11..16 "/*b*/"
+  DocBlockComment 17..25 "/** c */"
+  SingleLineComment 26..30 "// d"
+  HashComment 31..34 "# e"
+step 2
+step 3
+step 4
+  MultiLineComment 48..55 "/* f */"
+step 5
+step 6
+  MultiLineComment 73..80 "/* g */"
+step 7
+== 2 "<?php $s = <<<EOT\n    a {$x} b\n    EOT;\n$t = <<<'N'\n  raw\n  N; // after\n/* end */"
+errors 0
+  SingleLineComment 63..71 "// after"
+  MultiLineComment 72..81 "/* end */"
+step 0
+step 1
+step 2
+== 3 "<?php/*x*/$a/**y*/=/*z*/1;//w"
+errors 0
+  MultiLineComment 5..10 "/*x*/"
+  DocBlockComment 12..18 "/**y*/"
+  MultiLineComment 19..24 "/*z*/"
+  SingleLineComment 26..29 "//w"
+step 0
+step 1
+  MultiLineComment 5..10 "/*x*/"
+  DocBlockComment 12..18 "/**y*/"
+  MultiLineComment 19..24 "/*z*/"
+== 4 "<?php $a = 1;   \n\n\t\r\n"
+errors 0
+step 0
+step 1
+== 5 "<?php\n\n\n/**\n * Doc.\n */\n\n\nclass  C  extends  B  implements  I\n{\n  #[A]   /* attr */\n  public  function  m ( ) : void { }\n}\n"
+errors 0
+  DocBlockComment 8..23 "/**\n * Doc.\n */"
+  MultiLineComment 73..83 "/* attr */"
+step 0
+step 1
+  DocBlockComment 8..23 "/**\n * Doc.\n */"
+  MultiLineComment 73..83 "/* attr */"
+== 6 "<html>\n<?php if ($a): ?>\n  <b>x</b>\n<?php else: /* e */ ?>\n  y\n<?php endif; ?>\n"
+errors 0
+  MultiLineComment 48..55 "/* e */"
+step 0
+step 1
+step 2
+  MultiLineComment 48..55 "/* e */"
+step 3
+step 4
+== 7 "<?php echo \"a {$b['k']} $c[0] ${d}\", 'x' /* s */, `ls  -l`;\n"
+errors 0
+  MultiLineComment 41..48 "/* s */"
+step 0
+step 1
+  MultiLineComment 41..48 "/* s */"
+== 8 "<?php\n"
+errors 0
+step 0
+== 9 ""
+errors 0
+== 10 "   <?php  "
+errors 0
+step 0
+step 1

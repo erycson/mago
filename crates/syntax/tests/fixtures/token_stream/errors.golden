@@ -1,0 +1,311 @@
+== 0 "<?php $a = 1 +"
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 14 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 14 })
+== 1 "<?php $a = ;"
+errors 2
+  UnexpectedToken(OneOf([]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 12 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 12 })
+  step statement
+  step error UnexpectedToken(OneOf([]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 12 } })
+== 2 "<?php }"
+errors 2
+  UnexpectedToken(OneOf([]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 6 }, end: Position { offset: 7 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 7 })
+  step statement
+  step error UnexpectedToken(OneOf([]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 6 }, end: Position { offset: 7 } })
+== 3 "<?php function f() { } }"
+errors 2
+  UnexpectedToken(OneOf([]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 23 }, end: Position { offset: 24 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 24 })
+  step statement
+  step statement
+  step error UnexpectedToken(OneOf([]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 23 }, end: Position { offset: 24 } })
+== 4 "<?php enum(1);"
+errors 3
+  UnexpectedToken(OneOf([Identifier]), LeftParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 10 }, end: Position { offset: 11 } })
+  UnexpectedToken(OneOf([Semicolon, CloseTag]), RightParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 12 }, end: Position { offset: 13 } })
+  UnexpectedToken(OneOf([]), RightParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 12 }, end: Position { offset: 13 } })
+  step statement
+  step error UnexpectedToken(OneOf([Identifier]), LeftParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 10 }, end: Position { offset: 11 } })
+== 5 "<?php enum"
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 10 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 10 })
+== 6 "<?php enum E {"
+errors 2
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 14 })
+  UnexpectedEndOfFile(Exactly(RightBrace), FileId(12629865300921526946), Position { offset: 14 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 14 })
+== 7 "<?php function"
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 14 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 14 })
+== 8 "<?php function ("
+errors 1
+  UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 16 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 16 })
+== 9 "<?php function f("
+errors 1
+  UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 17 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 17 })
+== 10 "<?php function f(int $a,, $b) {}"
+errors 1
+  UnexpectedToken(Exactly(Variable), Comma, Span { file_id: FileId(12629865300921526946), start: Position { offset: 24 }, end: Position { offset: 25 } })
+  step statement
+  step error UnexpectedToken(Exactly(Variable), Comma, Span { file_id: FileId(12629865300921526946), start: Position { offset: 24 }, end: Position { offset: 25 } })
+== 11 "<?php class"
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 11 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 11 })
+== 12 "<?php class C {"
+errors 2
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 15 })
+  UnexpectedEndOfFile(Exactly(RightBrace), FileId(12629865300921526946), Position { offset: 15 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 15 })
+== 13 "<?php class C { public function }"
+errors 3
+  UnexpectedToken(OneOf([Identifier]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 32 }, end: Position { offset: 33 } })
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 33 })
+  UnexpectedEndOfFile(Exactly(RightBrace), FileId(12629865300921526946), Position { offset: 33 })
+  step statement
+  step error UnexpectedToken(OneOf([Identifier]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 32 }, end: Position { offset: 33 } })
+== 14 "<?php abstract final class C {}"
+errors 0
+  step statement
+  step statement
+  end
+== 15 "<?php $s = \"abc"
+errors 1
+  UnclosedLiteralString(DoubleQuoted, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 15 } })
+  step statement
+  step error UnclosedLiteralString(DoubleQuoted, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 15 } })
+== 16 "<?php $s = 'abc"
+errors 1
+  UnclosedLiteralString(SingleQuoted, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 15 } })
+  step statement
+  step error UnclosedLiteralString(SingleQuoted, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 15 } })
+== 17 "<?php $s = <<<EOT\nabc\n"
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 22 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 22 })
+== 18 "<?php echo \"a $b->\";"
+errors 0
+  step statement
+  step statement
+  end
+== 19 "<?php echo 1; ?> ?>"
+errors 0
+  step statement
+  step statement
+  step statement
+  step statement
+  end
+== 20 "<?php $a = ?>"
+errors 2
+  UnexpectedToken(OneOf([]), CloseTag, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 13 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 13 })
+  step statement
+  step error UnexpectedToken(OneOf([]), CloseTag, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 13 } })
+== 21 "<?php if ("
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 10 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 10 })
+== 22 "<?php if ($a) { echo 1;"
+errors 1
+  UnexpectedEndOfFile(OneOf([RightBrace]), FileId(12629865300921526946), Position { offset: 23 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([RightBrace]), FileId(12629865300921526946), Position { offset: 23 })
+== 23 "<?php foreach ($a as ) {}"
+errors 2
+  UnexpectedToken(OneOf([]), RightParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 21 }, end: Position { offset: 22 } })
+  UnexpectedToken(Exactly(RightParenthesis), LeftBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 23 }, end: Position { offset: 24 } })
+  step statement
+  step error UnexpectedToken(OneOf([]), RightParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 21 }, end: Position { offset: 22 } })
+== 24 "<?php match ($a) { 1 => }"
+errors 2
+  UnexpectedToken(OneOf([]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 24 }, end: Position { offset: 25 } })
+  UnexpectedEndOfFile(Exactly(RightBrace), FileId(12629865300921526946), Position { offset: 25 })
+  step statement
+  step error UnexpectedToken(OneOf([]), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 24 }, end: Position { offset: 25 } })
+== 25 "<?php use ;"
+errors 1
+  UnexpectedToken(OneOf([Identifier]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 10 }, end: Position { offset: 11 } })
+  step statement
+  step error UnexpectedToken(OneOf([Identifier]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 10 }, end: Position { offset: 11 } })
+== 26 "<?php use function;"
+errors 1
+  UnexpectedToken(OneOf([Identifier]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 18 }, end: Position { offset: 19 } })
+  step statement
+  step error UnexpectedToken(OneOf([Identifier]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 18 }, end: Position { offset: 19 } })
+== 27 "<?php use A\\{B, };"
+errors 0
+  step statement
+  step statement
+  end
+== 28 "<?php namespace ;"
+errors 0
+  step statement
+  step namespace start
+  end
+== 29 "<?php $a = [1, 2"
+errors 1
+  UnexpectedEndOfFile(Exactly(RightBracket), FileId(12629865300921526946), Position { offset: 16 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightBracket), FileId(12629865300921526946), Position { offset: 16 })
+== 30 "<?php $a->"
+errors 1
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 10 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 10 })
+== 31 "<?php $a::"
+errors 1
+  UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 10 })
+  step statement
+  step error UnexpectedEndOfFile(OneOf([]), FileId(12629865300921526946), Position { offset: 10 })
+== 32 "<?php try { }"
+errors 0
+  step statement
+  step statement
+  end
+== 33 "<?php fn($x) => ;"
+errors 2
+  UnexpectedToken(OneOf([]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 16 }, end: Position { offset: 17 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 17 })
+  step statement
+  step error UnexpectedToken(OneOf([]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 16 }, end: Position { offset: 17 } })
+== 34 "<?php $x = new;"
+errors 2
+  UnexpectedToken(OneOf([]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 14 }, end: Position { offset: 15 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 15 })
+  step statement
+  step error UnexpectedToken(OneOf([]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 14 }, end: Position { offset: 15 } })
+== 35 "<?php goto ;"
+errors 1
+  UnexpectedToken(OneOf([Identifier]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 12 } })
+  step statement
+  step error UnexpectedToken(OneOf([Identifier]), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 12 } })
+== 36 "<?php declare(ticks=) ;"
+errors 2
+  UnexpectedToken(OneOf([]), RightParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 20 }, end: Position { offset: 21 } })
+  UnexpectedToken(Exactly(RightParenthesis), Semicolon, Span { file_id: FileId(12629865300921526946), start: Position { offset: 22 }, end: Position { offset: 23 } })
+  step statement
+  step error UnexpectedToken(OneOf([]), RightParenthesis, Span { file_id: FileId(12629865300921526946), start: Position { offset: 20 }, end: Position { offset: 21 } })
+== 37 "<?php 1 2 3"
+errors 3
+  UnexpectedToken(OneOf([Semicolon, CloseTag]), LiteralInteger, Span { file_id: FileId(12629865300921526946), start: Position { offset: 8 }, end: Position { offset: 9 } })
+  UnexpectedToken(OneOf([Semicolon, CloseTag]), LiteralInteger, Span { file_id: FileId(12629865300921526946), start: Position { offset: 10 }, end: Position { offset: 11 } })
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 11 })
+  step statement
+  step error UnexpectedToken(OneOf([Semicolon, CloseTag]), LiteralInteger, Span { file_id: FileId(12629865300921526946), start: Position { offset: 8 }, end: Position { offset: 9 } })
+== 38 "<?php $a = 1 +* 2;"
+errors 2
+  UnexpectedToken(OneOf([]), Asterisk, Span { file_id: FileId(12629865300921526946), start: Position { offset: 14 }, end: Position { offset: 15 } })
+  UnexpectedToken(OneOf([Semicolon, CloseTag]), LiteralInteger, Span { file_id: FileId(12629865300921526946), start: Position { offset: 16 }, end: Position { offset: 17 } })
+  step statement
+  step error UnexpectedToken(OneOf([]), Asterisk, Span { file_id: FileId(12629865300921526946), start: Position { offset: 14 }, end: Position { offset: 15 } })
+== 39 "<?php static fn("
+errors 1
+  UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 16 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 16 })
+== 40 "<?php readonly"
+errors 1
+  UnexpectedEndOfFile(Exactly(Class), FileId(12629865300921526946), Position { offset: 14 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(Class), FileId(12629865300921526946), Position { offset: 14 })
+== 41 "<?php /* unterminated"
+errors 1
+  SyntaxError(UnexpectedEndOfFile(FileId(12629865300921526946), Position { offset: 21 }))
+  step statement
+  step error SyntaxError(UnexpectedEndOfFile(FileId(12629865300921526946), Position { offset: 21 }))
+== 42 "<?php $a = 1 /* x"
+errors 2
+  SyntaxError(UnexpectedEndOfFile(FileId(12629865300921526946), Position { offset: 17 }))
+  UnexpectedEndOfFile(OneOf([Semicolon, CloseTag]), FileId(12629865300921526946), Position { offset: 12 })
+  step statement
+  step error SyntaxError(UnexpectedEndOfFile(FileId(12629865300921526946), Position { offset: 17 }))
+== 43 "<?php $a = 08;"
+errors 1
+  SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 12 }))
+  step statement
+  step error SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 12 }))
+== 44 "<?php $a = \u{1} 1;"
+errors 1
+  SyntaxError(UnrecognizedToken(FileId(12629865300921526946), 1, Position { offset: 11 }))
+  step statement
+  step error SyntaxError(UnrecognizedToken(FileId(12629865300921526946), 1, Position { offset: 11 }))
+== 45 "<?php static 08;"
+errors 2
+  SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 14 }))
+  UnexpectedToken(OneOf([]), Static, Span { file_id: FileId(12629865300921526946), start: Position { offset: 6 }, end: Position { offset: 12 } })
+  step statement
+  step error SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 14 }))
+== 46 "<?php function 08"
+errors 2
+  SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 16 }))
+  UnexpectedToken(OneOf([]), Function, Span { file_id: FileId(12629865300921526946), start: Position { offset: 6 }, end: Position { offset: 14 } })
+  step statement
+  step error SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 16 }))
+== 47 "<?php use 08;"
+errors 1
+  SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 11 }))
+  step statement
+  step error SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 11 }))
+== 48 "<?php a: 08"
+errors 1
+  SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 10 }))
+  step statement
+  step statement
+  step error SyntaxError(UnexpectedToken(FileId(12629865300921526946), 56, Position { offset: 10 }))
+== 49 "<?php a /* x"
+errors 2
+  SyntaxError(UnexpectedEndOfFile(FileId(12629865300921526946), Position { offset: 12 }))
+  UnexpectedToken(OneOf([]), Identifier, Span { file_id: FileId(12629865300921526946), start: Position { offset: 6 }, end: Position { offset: 7 } })
+  step statement
+  step error SyntaxError(UnexpectedEndOfFile(FileId(12629865300921526946), Position { offset: 12 }))
+== 50 "<?php $a = $b ?? \u{1};"
+errors 1
+  SyntaxError(UnrecognizedToken(FileId(12629865300921526946), 1, Position { offset: 17 }))
+  step statement
+  step error SyntaxError(UnrecognizedToken(FileId(12629865300921526946), 1, Position { offset: 17 }))
+== 51 "<?php $a = (int"
+errors 1
+  UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 15 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightParenthesis), FileId(12629865300921526946), Position { offset: 15 })
+== 52 "<?php #[A"
+errors 1
+  UnexpectedEndOfFile(Exactly(RightBracket), FileId(12629865300921526946), Position { offset: 9 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightBracket), FileId(12629865300921526946), Position { offset: 9 })
+== 53 "<?php #[A] 1;"
+errors 1
+  UnexpectedToken(OneOf([Interface, Trait, Enum, Class, Function, Fn, Readonly, Abstract, Final, Static]), LiteralInteger, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 12 } })
+  step statement
+  step error UnexpectedToken(OneOf([Interface, Trait, Enum, Class, Function, Fn, Readonly, Abstract, Final, Static]), LiteralInteger, Span { file_id: FileId(12629865300921526946), start: Position { offset: 11 }, end: Position { offset: 12 } })
+== 54 "<?php interface I { public function f() }"
+errors 1
+  UnexpectedToken(Exactly(LeftBrace), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 40 }, end: Position { offset: 41 } })
+  step statement
+  step error UnexpectedToken(Exactly(LeftBrace), RightBrace, Span { file_id: FileId(12629865300921526946), start: Position { offset: 40 }, end: Position { offset: 41 } })
+== 55 "<?php echo 1\n\n  // c\n  echo 2;"
+errors 1
+  UnexpectedToken(OneOf([Semicolon, CloseTag]), Echo, Span { file_id: FileId(12629865300921526946), start: Position { offset: 23 }, end: Position { offset: 27 } })
+  step statement
+  step error UnexpectedToken(OneOf([Semicolon, CloseTag]), Echo, Span { file_id: FileId(12629865300921526946), start: Position { offset: 23 }, end: Position { offset: 27 } })
+== 56 "<?php\n\n  $a = [\n    1,\n    2\n  \n"
+errors 1
+  UnexpectedEndOfFile(Exactly(RightBracket), FileId(12629865300921526946), Position { offset: 28 })
+  step statement
+  step error UnexpectedEndOfFile(Exactly(RightBracket), FileId(12629865300921526946), Position { offset: 28 })

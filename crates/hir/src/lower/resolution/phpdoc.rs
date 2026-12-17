@@ -13,6 +13,7 @@ where
     S: Arena,
 {
     scratch: &'scratch S,
+    source: &'scratch [u8],
     trivia: &'scratch [Trivia<'scratch>],
     enabled: bool,
 }
@@ -23,10 +24,11 @@ where
 {
     pub fn new(
         scratch: &'scratch S,
+        source: &'scratch [u8],
         trivia: &'scratch [Trivia<'scratch>],
         enabled: bool,
     ) -> PHPDocResolution<'scratch, S> {
-        PHPDocResolution { scratch, trivia, enabled }
+        PHPDocResolution { scratch, source, trivia, enabled }
     }
 
     #[must_use]
@@ -35,7 +37,7 @@ where
             return None;
         }
 
-        let docblock = get_docblock_before_position(self.trivia, node.start_offset())?;
+        let docblock = get_docblock_before_position(self.source, self.trivia, node.start_offset())?;
 
         Some(PHPDocParser::parse_with_span(self.scratch, docblock.value, docblock.span))
     }

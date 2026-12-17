@@ -129,6 +129,8 @@ pub struct FingerprintOptions<'opts> {
     pub important_comment_patterns: &'opts [&'opts [u8]],
     pub signature_only: bool,
     pub trivia_context: Option<&'opts [Trivia<'opts>]>,
+    /// The source text of the file `trivia_context` comes from: the trivia holds comments only.
+    pub source: &'opts [u8],
 }
 
 impl Default for FingerprintOptions<'_> {
@@ -139,6 +141,7 @@ impl Default for FingerprintOptions<'_> {
             important_comment_patterns: DEFAULT_IMPORTANT_COMMENT_PATTERNS,
             signature_only: false,
             trivia_context: None,
+            source: &[],
         }
     }
 }
@@ -158,12 +161,14 @@ impl<'opts> FingerprintOptions<'opts> {
             important_comment_patterns: &[],
             signature_only: false,
             trivia_context: None,
+            source: &[],
         }
     }
 
     #[inline]
     #[must_use]
-    pub fn with_trivia_context(mut self, trivia: &'opts [Trivia<'opts>]) -> Self {
+    pub fn with_trivia_context(mut self, source: &'opts [u8], trivia: &'opts [Trivia<'opts>]) -> Self {
+        self.source = source;
         self.trivia_context = Some(trivia);
         self
     }
