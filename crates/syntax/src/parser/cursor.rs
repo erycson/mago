@@ -25,6 +25,10 @@ use crate::token::TokenFacts;
 
 /// One top-level item of a file. The statements of a namespace are items of their own,
 /// between its start and the next start (or its end, when it has braces).
+///
+/// The cursor only hands the structure over and checks none of it: a `namespace` header
+/// inside the braces of another one is an item like any other, and so is a bracketed
+/// header after an unbracketed one.
 #[derive(Debug)]
 pub enum Item<'arena> {
     Statement(&'arena Statement<'arena>),
@@ -51,10 +55,9 @@ pub struct Step<'arena> {
 pub struct StatementCursor<'input> {
     stream: Option<Suspended<'input>>,
     state: State,
-    /// Brace-delimited namespaces still open.
-    depth: u32,
-    /// The last header read was `namespace X;`: a `}` does not close anything.
-    implicit: bool,
+    /// Brace-delimited namespaces still open. A `namespace X;` header opens nothing, so
+    /// it never changes which `}` closes a namespace, wherever it stands.
+    open_braces: u32,
     done: bool,
 }
 
@@ -64,10 +67,13 @@ impl<'input> StatementCursor<'input> {
         let lexer = Lexer::new(Input::new(file_id, source_text), settings.lexer);
         let stream = Some(Suspended::new(lexer, settings.token_hook));
 
-        Self { stream, state: State::default(), depth: 0, implicit: false, done: false }
+        Self { stream, state: State::default(), open_braces: 0, done: false }
     }
 
-    /// The token facts gathered up to here by the token hook.
+    /// The token facts gathered by the token hook since the last call, or since the start
+    /// for the first one: the cursor hands them over and starts gathering again. The
+    /// offsets stay absolute, so the pieces of all the calls, added up in order, are the
+    /// facts of a parse of the whole file.
     pub fn take_facts(&mut self) -> TokenFacts {
         self.stream.as_mut().map(Suspended::take_facts).unwrap_or_default()
     }
@@ -114,21 +120,20 @@ impl<'input> StatementCursor<'input> {
         let arena = parser.arena;
         if parser.stream.has_reached_eof()? {
             self.done = true;
-            return if self.depth > 0 { Err(parser.stream.unexpected(None, &[T!["}"]])) } else { Ok(None) };
+            return if self.open_braces > 0 { Err(parser.stream.unexpected(None, &[T!["}"]])) } else { Ok(None) };
         }
 
         parser.state.yield_frames.push(YieldFrame::default());
         let mut statements = Vec::new_in(arena);
         let mut item = None;
         match parser.stream.peek_kind(0)? {
-            Some(T!["}"]) if self.depth > 0 && !self.implicit => {
-                self.depth -= 1;
+            Some(T!["}"]) if self.open_braces > 0 => {
+                self.open_braces -= 1;
                 item = Some(Item::NamespaceEnd(parser.stream.eat_span(T!["}"])?));
             }
             Some(T!["namespace"]) => {
                 let namespace = parser.parse_namespace_header()?;
-                self.implicit = matches!(namespace.body, NamespaceBody::Implicit(_));
-                self.depth += u32::from(!self.implicit);
+                self.open_braces += u32::from(matches!(namespace.body, NamespaceBody::BraceDelimited(_)));
                 item = Some(Item::NamespaceStart(arena.alloc(namespace)));
             }
             _ => {
@@ -169,6 +174,8 @@ impl<'input> StatementCursor<'input> {
 mod tests {
     use super::*;
     use crate::parser::parse_file_content;
+    use crate::parser::parse_file_content_with_settings;
+    use crate::token::TokenKind;
 
     /// The statements of a whole parse, with each namespace flattened as the cursor gives it.
     fn flatten(statements: &[Statement<'_>], out: &mut std::vec::Vec<String>) {
@@ -236,9 +243,99 @@ mod tests {
         same_as_whole_parse(b"<?php namespace A { namespace B { } } namespace C; namespace D { } echo 1;");
     }
 
+    /// What the cursor gives for a file, with the namespace headers named and `error` where it ends.
+    fn outline(source: &[u8]) -> std::vec::Vec<String> {
+        let mut cursor = StatementCursor::new(FileId::new(b"t.php"), source, ParserSettings::default());
+        let mut out = std::vec::Vec::new();
+        loop {
+            let arena = LocalArena::new();
+            match cursor.next_step(&arena) {
+                Ok(Some(step)) => out.push(match step.item {
+                    Item::Statement(_) => "statement".into(),
+                    Item::NamespaceStart(namespace) => {
+                        let name = namespace.name.map(|name| String::from_utf8_lossy(name.value()).into_owned());
+                        let end = if matches!(namespace.body, NamespaceBody::Implicit(_)) { ";" } else { " {" };
+                        format!("start {}{end}", name.unwrap_or_default())
+                    }
+                    Item::NamespaceEnd(_) => "end".into(),
+                }),
+                Ok(None) => return out,
+                Err(_) => {
+                    out.push("error".into());
+                    return out;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_namespace_header_is_an_item_wherever_it_stands() {
+        assert_eq!(
+            outline(b"<?php namespace A { namespace B; echo 1; }"),
+            ["statement", "start A {", "start B;", "statement", "end"]
+        );
+        assert_eq!(
+            outline(b"<?php namespace A { namespace B { } }"),
+            ["statement", "start A {", "start B {", "end", "end"]
+        );
+        assert_eq!(outline(b"<?php namespace A; namespace B { }"), ["statement", "start A;", "start B {", "end"]);
+        assert_eq!(
+            outline(b"<?php namespace A { namespace B { } namespace C; namespace D; } echo 1;"),
+            ["statement", "start A {", "start B {", "end", "start C;", "start D;", "end", "statement"]
+        );
+    }
+
+    /// Token hook that counts and records every token, so the facts tell where each one was read.
+    fn record(facts: &mut TokenFacts, _kind: TokenKind, offset: u32, value: &[u8]) {
+        facts.words[0] += 1;
+        facts.words[1] += value.len() as u64;
+        facts.sites.get_or_insert_with(std::vec::Vec::new).push((offset, u64::from(offset) ^ value.len() as u64));
+    }
+
+    #[test]
+    fn the_facts_taken_step_by_step_add_up_to_those_of_the_whole_parse() {
+        let source: &[u8] = b"<?php namespace A { function f() { return 1 + 2; } }\n$a = [1, 2];\n?>\ntext <?= $a ?>\n";
+        let settings = ParserSettings { token_hook: Some(record), ..ParserSettings::default() };
+
+        let arena = LocalArena::new();
+        let whole = parse_file_content_with_settings(&arena, FileId::new(b"t.php"), source, settings).token_facts.clone();
+        assert!(whole.words[0] > 20);
+
+        let mut cursor = StatementCursor::new(FileId::new(b"t.php"), source, settings);
+        let mut sum = TokenFacts::default();
+        let mut pieces = 0;
+        loop {
+            let arena = LocalArena::new();
+            let more = match cursor.next_step(&arena) {
+                Ok(step) => step.is_some(),
+                Err(error) => panic!("{error:?}"),
+            };
+            let piece = cursor.take_facts();
+            for (total, part) in sum.words.iter_mut().zip(piece.words) {
+                *total += part;
+            }
+            if let Some(sites) = piece.sites {
+                sum.sites.get_or_insert_with(std::vec::Vec::new).extend(sites);
+                pieces += 1;
+            }
+            if !more {
+                break;
+            }
+        }
+
+        assert!(pieces > 1, "the facts came in {pieces} piece");
+        assert_eq!(sum, whole);
+        assert_eq!(cursor.take_facts(), TokenFacts::default());
+    }
+
     #[test]
     fn a_syntax_error_ends_the_cursor() {
-        for source in [b"<?php $a = ;".as_slice(), b"<?php namespace A { echo 1;".as_slice(), b"<?php namespace A { namespace B; }".as_slice()] {
+        for source in [
+            b"<?php $a = ;".as_slice(),
+            b"<?php namespace A { echo 1;".as_slice(),
+            b"<?php namespace A; }".as_slice(),
+            b"<?php namespace A { namespace B; } }".as_slice(),
+        ] {
             let mut cursor = StatementCursor::new(FileId::new(b"t.php"), source, ParserSettings::default());
             let arena = LocalArena::new();
             let mut failed = false;
