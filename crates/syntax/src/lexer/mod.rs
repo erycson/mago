@@ -1,29 +1,10 @@
 #![allow(clippy::unreachable)]
 
-use core::hint::unreachable_unchecked;
-
 use std::collections::VecDeque;
 use std::fmt::Debug;
 
 use memchr::memchr2;
 use memchr::memmem;
-
-/// Lookup table for single-character tokens that are ALWAYS single-char
-/// (i.e., they can never be part of a multi-character token).
-/// Maps byte -> Option<TokenKind>
-const SIMPLE_TOKEN_TABLE: [Option<TokenKind>; 256] = {
-    let mut table: [Option<TokenKind>; 256] = [None; 256];
-    table[b';' as usize] = Some(TokenKind::Semicolon);
-    table[b',' as usize] = Some(TokenKind::Comma);
-    table[b')' as usize] = Some(TokenKind::RightParenthesis);
-    table[b'[' as usize] = Some(TokenKind::LeftBracket);
-    table[b']' as usize] = Some(TokenKind::RightBracket);
-    table[b'{' as usize] = Some(TokenKind::LeftBrace);
-    table[b'}' as usize] = Some(TokenKind::RightBrace);
-    table[b'~' as usize] = Some(TokenKind::Tilde);
-    table[b'@' as usize] = Some(TokenKind::At);
-    table
-};
 
 /// Lookup table for identifier start characters (a-z, A-Z, _, 0x80-0xFF)
 const IDENT_START_TABLE: [bool; 256] = {
@@ -40,32 +21,22 @@ const IDENT_START_TABLE: [bool; 256] = {
 use mago_database::file::FileId;
 use mago_database::file::HasFileId;
 use mago_span::Position;
-use mago_syntax_core::float_exponent;
-use mago_syntax_core::float_separator;
 use mago_syntax_core::input::Input;
-use mago_syntax_core::number_sign;
-use mago_syntax_core::start_of_binary_number;
-use mago_syntax_core::start_of_float_number;
-use mago_syntax_core::start_of_hexadecimal_number;
 use mago_syntax_core::start_of_identifier;
-use mago_syntax_core::start_of_number;
-use mago_syntax_core::start_of_octal_number;
-use mago_syntax_core::start_of_octal_or_float_number;
 use mago_syntax_core::utils::is_part_of_identifier;
 use mago_syntax_core::utils::is_start_of_identifier;
-use mago_syntax_core::utils::read_digits_of_base;
 
 use crate::error::SyntaxError;
 use crate::lexer::internal::mode::HaltStage;
 use crate::lexer::internal::mode::Interpolation;
 use crate::lexer::internal::mode::LexerMode;
-use crate::lexer::internal::utils::NumberKind;
 use crate::settings::LexerSettings;
 use crate::token::DocumentKind;
 use crate::token::Token;
 use crate::token::TokenKind;
 
 mod internal;
+mod script;
 
 /// The `Lexer` struct is responsible for tokenizing input source code into discrete tokens
 /// based on PHP language syntax. It is designed to work with PHP code from version 7.0 up to 8.4.
@@ -208,17 +179,24 @@ impl<'input> Lexer<'input> {
     /// - [`SyntaxError`]: Represents errors that can occur during lexing.
     #[inline]
     pub fn advance(&mut self) -> Option<Result<Token<'input>, SyntaxError>> {
-        // Check if there are buffered tokens from string interpolation.
-        if !self.interpolating
-            && let Some(token) = self.buffer.pop_front()
-        {
-            return Some(Ok(token));
+        // Tokens that a string interpolation buffered come first.
+        if !self.interpolating && !self.buffer.is_empty() {
+            return self.buffer.pop_front().map(Ok);
         }
 
         if self.input.has_reached_eof() {
             return None;
         }
 
+        match self.mode {
+            LexerMode::Script => self.advance_script(),
+            _ => self.advance_other(),
+        }
+    }
+
+    /// Scans the next token in every mode but the script one, whose scanner lives in `script.rs`.
+    #[inline(never)]
+    fn advance_other(&mut self) -> Option<Result<Token<'input>, SyntaxError>> {
         match self.mode {
             LexerMode::Inline => {
                 let start = self.input.current_position();
@@ -341,419 +319,7 @@ impl<'input> Lexer<'input> {
                 let end = self.input.current_position();
                 Some(Ok(self.token(TokenKind::InlineText, buffer, start, end)))
             }
-            LexerMode::Script => {
-                let mut start = self.input.current_position();
-
-                if self.expect_string_varname {
-                    self.expect_string_varname = false;
-                    let (length, _) = self.input.scan_identifier(0);
-                    let buffer = self.input.consume(length);
-                    let end = self.input.current_position();
-
-                    return Some(Ok(self.token(TokenKind::StringVariableName, buffer, start, end)));
-                }
-
-                let whitespaces = self.input.consume_whitespaces();
-                if !whitespaces.is_empty() {
-                    // An interpolation counts the tokens it lexes up to its end offset: it keeps them all.
-                    if !self.skip_whitespace || self.interpolating {
-                        return Some(Ok(self.token(
-                            TokenKind::Whitespace,
-                            whitespaces,
-                            start,
-                            self.input.current_position(),
-                        )));
-                    }
-
-                    if self.input.has_reached_eof() {
-                        return None;
-                    }
-
-                    start = self.input.current_position();
-                }
-
-                let Some(&first_byte) = self.input.read(1).first() else {
-                    // SAFETY: we check for EOF before entering scripting section,
-                    unsafe { unreachable_unchecked() }
-                };
-
-                if let Some(kind) = SIMPLE_TOKEN_TABLE[first_byte as usize] {
-                    let buffer = self.input.consume(1);
-                    let end = self.input.current_position();
-                    return Some(Ok(self.token(kind, buffer, start, end)));
-                }
-
-                if self.var_offset_depth > 0 && IDENT_START_TABLE[first_byte as usize] {
-                    let (length, _) = self.input.scan_identifier(0);
-                    let buffer = self.input.consume(length);
-                    let end = self.input.current_position();
-                    return Some(Ok(self.token(TokenKind::OffsetString, buffer, start, end)));
-                }
-
-                if IDENT_START_TABLE[first_byte as usize] {
-                    let is_binary_string_prefix = !self.interpolating
-                        && matches!(first_byte, b'b' | b'B')
-                        && matches!(self.input.read(4), [_, b'\'' | b'"', ..] | [_, b'<', b'<', b'<']);
-
-                    if !is_binary_string_prefix {
-                        let (token_kind, len) = self.scan_identifier_or_keyword_info();
-
-                        if token_kind == TokenKind::HaltCompiler {
-                            self.mode = LexerMode::Halt(HaltStage::LookingForLeftParenthesis);
-                        }
-
-                        let buffer = self.input.consume(len);
-                        let end = self.input.current_position();
-                        return Some(Ok(self.token(token_kind, buffer, start, end)));
-                    }
-
-                    // Fall through to handle b-prefix strings in the match block below
-                }
-
-                if first_byte == b'$'
-                    && let Some(&next) = self.input.read(2).get(1)
-                    && IDENT_START_TABLE[next as usize]
-                {
-                    let (ident_len, _) = self.input.scan_identifier(1);
-                    let buffer = self.input.consume(1 + ident_len);
-                    let end = self.input.current_position();
-                    return Some(Ok(self.token(TokenKind::Variable, buffer, start, end)));
-                }
-
-                let mut document_label: &[u8] = &[];
-
-                let (token_kind, len) = match self.input.read(3) {
-                    [b'!', b'=', b'='] => (TokenKind::BangEqualEqual, 3),
-                    [b'?', b'?', b'='] => (TokenKind::QuestionQuestionEqual, 3),
-                    [b'?', b'-', b'>'] => (TokenKind::QuestionMinusGreaterThan, 3),
-                    [b'=', b'=', b'='] => (TokenKind::EqualEqualEqual, 3),
-                    [b'.', b'.', b'.'] => (TokenKind::DotDotDot, 3),
-                    [b'<', b'=', b'>'] => (TokenKind::LessThanEqualGreaterThan, 3),
-                    [b'<', b'<', b'='] => (TokenKind::LeftShiftEqual, 3),
-                    [b'>', b'>', b'='] => (TokenKind::RightShiftEqual, 3),
-                    [b'*', b'*', b'='] => (TokenKind::AsteriskAsteriskEqual, 3),
-                    [b'<', b'<', b'<'] if matches_start_of_heredoc_document(&self.input, 0) => {
-                        let (length, whitespaces, label_length) = read_start_of_heredoc_document(&self.input, false, 0);
-
-                        document_label = self.input.peek(3 + whitespaces, label_length);
-
-                        (TokenKind::DocumentStart(DocumentKind::Heredoc), length)
-                    }
-                    [b'<', b'<', b'<'] if matches_start_of_double_quote_heredoc_document(&self.input, 0) => {
-                        let (length, whitespaces, label_length) = read_start_of_heredoc_document(&self.input, true, 0);
-
-                        document_label = self.input.peek(4 + whitespaces, label_length);
-
-                        (TokenKind::DocumentStart(DocumentKind::Heredoc), length)
-                    }
-                    [b'<', b'<', b'<'] if matches_start_of_nowdoc_document(&self.input, 0) => {
-                        let (length, whitespaces, label_length) = read_start_of_nowdoc_document(&self.input, 0);
-
-                        document_label = self.input.peek(4 + whitespaces, label_length);
-
-                        (TokenKind::DocumentStart(DocumentKind::Nowdoc), length)
-                    }
-                    [b'!', b'=', ..] => (TokenKind::BangEqual, 2),
-                    [b'&', b'&', ..] => (TokenKind::AmpersandAmpersand, 2),
-                    [b'&', b'=', ..] => (TokenKind::AmpersandEqual, 2),
-                    [b'.', b'=', ..] => (TokenKind::DotEqual, 2),
-                    [b'?', b'?', ..] => (TokenKind::QuestionQuestion, 2),
-                    [b'?', b'>', ..] => (TokenKind::CloseTag, 2),
-                    [b'=', b'>', ..] => (TokenKind::EqualGreaterThan, 2),
-                    [b'=', b'=', ..] => (TokenKind::EqualEqual, 2),
-                    [b'+', b'+', ..] => (TokenKind::PlusPlus, 2),
-                    [b'+', b'=', ..] => (TokenKind::PlusEqual, 2),
-                    [b'%', b'=', ..] => (TokenKind::PercentEqual, 2),
-                    [b'-', b'-', ..] => (TokenKind::MinusMinus, 2),
-                    [b'-', b'>', ..] => (TokenKind::MinusGreaterThan, 2),
-                    [b'-', b'=', ..] => (TokenKind::MinusEqual, 2),
-                    [b'<', b'<', ..] => (TokenKind::LeftShift, 2),
-                    [b'<', b'=', ..] => (TokenKind::LessThanEqual, 2),
-                    [b'<', b'>', ..] => (TokenKind::LessThanGreaterThan, 2),
-                    [b'>', b'>', ..] => (TokenKind::RightShift, 2),
-                    [b'>', b'=', ..] => (TokenKind::GreaterThanEqual, 2),
-                    [b':', b':', ..] => (TokenKind::ColonColon, 2),
-                    [b'#', b'[', ..] => (TokenKind::HashLeftBracket, 2),
-                    [b'|', b'=', ..] => (TokenKind::PipeEqual, 2),
-                    [b'|', b'|', ..] => (TokenKind::PipePipe, 2),
-                    [b'/', b'=', ..] => (TokenKind::SlashEqual, 2),
-                    [b'^', b'=', ..] => (TokenKind::CaretEqual, 2),
-                    [b'*', b'*', ..] => (TokenKind::AsteriskAsterisk, 2),
-                    [b'*', b'=', ..] => (TokenKind::AsteriskEqual, 2),
-                    [b'|', b'>', ..] => (TokenKind::PipeGreaterThan, 2),
-                    [b'/', b'/', ..] => {
-                        let remaining = self.input.peek(2, self.input.len() - self.input.current_offset());
-                        let comment_len = scan_single_line_comment(remaining);
-                        (TokenKind::SingleLineComment, 2 + comment_len)
-                    }
-                    [b'/', b'*', asterisk] => {
-                        let remaining = self.input.peek(2, self.input.len() - self.input.current_offset());
-                        match scan_multi_line_comment(remaining) {
-                            Some(len) => {
-                                let is_docblock = asterisk == &b'*' && len > 2;
-                                if is_docblock {
-                                    (TokenKind::DocBlockComment, len + 2)
-                                } else {
-                                    (TokenKind::MultiLineComment, len + 2)
-                                }
-                            }
-                            None => {
-                                self.input.consume(remaining.len() + 2);
-                                return Some(Err(SyntaxError::UnexpectedEndOfFile(
-                                    self.file_id(),
-                                    self.input.current_position(),
-                                )));
-                            }
-                        }
-                    }
-                    [b'\\', start_of_identifier!(), ..] => {
-                        let mut length = 1;
-                        loop {
-                            let (ident_len, ends_with_ns) = self.input.scan_identifier(length);
-                            length += ident_len;
-                            if ends_with_ns {
-                                length += 1; // Include the backslash
-                            } else {
-                                break;
-                            }
-                        }
-
-                        (TokenKind::FullyQualifiedIdentifier, length)
-                    }
-                    [b'$', b'{', ..] => (TokenKind::DollarLeftBrace, 2),
-                    [b'$', ..] => (TokenKind::Dollar, 1),
-                    [b'!', ..] => (TokenKind::Bang, 1),
-                    [b'&', ..] => (TokenKind::Ampersand, 1),
-                    [b'?', ..] => (TokenKind::Question, 1),
-                    [b'=', ..] => (TokenKind::Equal, 1),
-                    [b'`', ..] => (TokenKind::Backtick, 1),
-                    [b'+', ..] => (TokenKind::Plus, 1),
-                    [b'%', ..] => (TokenKind::Percent, 1),
-                    [b'-', ..] => (TokenKind::Minus, 1),
-                    [b'<', ..] => (TokenKind::LessThan, 1),
-                    [b'>', ..] => (TokenKind::GreaterThan, 1),
-                    [b':', ..] => (TokenKind::Colon, 1),
-                    [b'|', ..] => (TokenKind::Pipe, 1),
-                    [b'^', ..] => (TokenKind::Caret, 1),
-                    [b'*', ..] => (TokenKind::Asterisk, 1),
-                    [b'/', ..] => (TokenKind::Slash, 1),
-                    [b'b' | b'B', b'\'', ..] => read_literal_string(&self.input, b'\'', 1),
-                    [b'b' | b'B', b'"', ..] if matches_literal_double_quote_string(&self.input, 1) => {
-                        read_literal_string(&self.input, b'"', 1)
-                    }
-                    [b'b' | b'B', b'"', ..] => (TokenKind::DoubleQuote, 2),
-                    [b'b' | b'B', b'<', b'<']
-                        if self.input.read(4).len() == 4
-                            && self.input.read(4)[3] == b'<'
-                            && matches_start_of_heredoc_document(&self.input, 1) =>
-                    {
-                        let (length, whitespaces, label_length) = read_start_of_heredoc_document(&self.input, false, 1);
-
-                        document_label = self.input.peek(4 + whitespaces, label_length);
-
-                        (TokenKind::DocumentStart(DocumentKind::Heredoc), length)
-                    }
-                    [b'b' | b'B', b'<', b'<']
-                        if self.input.read(4).len() == 4
-                            && self.input.read(4)[3] == b'<'
-                            && matches_start_of_double_quote_heredoc_document(&self.input, 1) =>
-                    {
-                        let (length, whitespaces, label_length) = read_start_of_heredoc_document(&self.input, true, 1);
-
-                        document_label = self.input.peek(5 + whitespaces, label_length);
-
-                        (TokenKind::DocumentStart(DocumentKind::Heredoc), length)
-                    }
-                    [b'b' | b'B', b'<', b'<']
-                        if self.input.read(4).len() == 4
-                            && self.input.read(4)[3] == b'<'
-                            && matches_start_of_nowdoc_document(&self.input, 1) =>
-                    {
-                        let (length, whitespaces, label_length) = read_start_of_nowdoc_document(&self.input, 1);
-
-                        document_label = self.input.peek(5 + whitespaces, label_length);
-
-                        (TokenKind::DocumentStart(DocumentKind::Nowdoc), length)
-                    }
-                    // Regular string literals
-                    [quote @ b'\'', ..] => read_literal_string(&self.input, *quote, 0),
-                    [quote @ b'"', ..] if matches_literal_double_quote_string(&self.input, 0) => {
-                        read_literal_string(&self.input, *quote, 0)
-                    }
-                    [b'"', ..] => (TokenKind::DoubleQuote, 1),
-                    [b'(', ..] => 'parenthesis: {
-                        let mut peek_offset = 1;
-                        while let Some(&b) = self.input.read(peek_offset + 1).get(peek_offset) {
-                            if b.is_ascii_whitespace() {
-                                peek_offset += 1;
-                            } else {
-                                // Check if this byte could start a cast type (case-insensitive)
-                                let lower = b | 0x20; // ASCII lowercase
-                                if !matches!(lower, b'i' | b'b' | b'f' | b'd' | b'r' | b's' | b'a' | b'o' | b'u' | b'v')
-                                {
-                                    break 'parenthesis (TokenKind::LeftParenthesis, 1);
-                                }
-                                break;
-                            }
-                        }
-
-                        for (value, kind) in internal::consts::CAST_TYPES {
-                            if let Some(length) = self.input.match_sequence_ignore_whitespace(value, true) {
-                                break 'parenthesis (kind, length);
-                            }
-                        }
-
-                        (TokenKind::LeftParenthesis, 1)
-                    }
-                    [b'#', ..] => {
-                        let remaining = self.input.peek(1, self.input.len() - self.input.current_offset());
-                        let comment_len = scan_single_line_comment(remaining);
-                        (TokenKind::HashComment, 1 + comment_len)
-                    }
-                    [b'\\', ..] => (TokenKind::NamespaceSeparator, 1),
-                    [start_of_number!(), ..] if self.var_offset_depth > 0 => {
-                        let mut length = 1;
-                        let base = match self.input.read(2) {
-                            [b'0', b'x' | b'X'] => {
-                                length = 2;
-                                16
-                            }
-                            [b'0', b'b' | b'B'] => {
-                                length = 2;
-                                2
-                            }
-                            [b'0', b'o' | b'O'] => {
-                                length = 2;
-                                8
-                            }
-                            _ => 10,
-                        };
-
-                        (TokenKind::OffsetNumber, read_digits_of_base(&self.input, length, base))
-                    }
-                    [b'.', start_of_number!(), ..] if self.var_offset_depth == 0 => {
-                        let mut length = read_digits_of_base(&self.input, 2, 10);
-                        if let float_exponent!() = self.input.peek(length, 1) {
-                            let mut exp_length = length + 1;
-                            if let number_sign!() = self.input.peek(exp_length, 1) {
-                                exp_length += 1;
-                            }
-
-                            let after_exp = read_digits_of_base(&self.input, exp_length, 10);
-                            if after_exp > exp_length {
-                                length = after_exp;
-                            }
-                        }
-
-                        (TokenKind::LiteralFloat, length)
-                    }
-                    [start_of_number!(), ..] => 'number: {
-                        let mut length = 1;
-
-                        let (base, kind): (u8, NumberKind) = match self.input.read(3) {
-                            start_of_binary_number!() => {
-                                length += 1;
-
-                                (2, NumberKind::Integer)
-                            }
-                            start_of_octal_number!() => {
-                                length += 1;
-
-                                (8, NumberKind::Integer)
-                            }
-                            start_of_hexadecimal_number!() => {
-                                length += 1;
-
-                                (16, NumberKind::Integer)
-                            }
-                            start_of_octal_or_float_number!() => (10, NumberKind::OctalOrFloat),
-                            start_of_float_number!() => (10, NumberKind::Float),
-                            _ => (10, NumberKind::IntegerOrFloat),
-                        };
-
-                        if kind != NumberKind::Float {
-                            length = read_digits_of_base(&self.input, length, base);
-
-                            if kind == NumberKind::Integer {
-                                break 'number (TokenKind::LiteralInteger, length);
-                            }
-                        }
-
-                        let is_float = matches!(self.input.peek(length, 3), float_separator!());
-
-                        if !is_float {
-                            if kind == NumberKind::OctalOrFloat
-                                && let Some(invalid_idx) =
-                                    (1..length).find(|&i| matches!(self.input.peek(i, 1), [b'8' | b'9']))
-                            {
-                                let invalid_byte = self.input.peek(invalid_idx, 1)[0];
-                                let start = self.input.current_position();
-                                let invalid_position = Position { offset: start.offset + invalid_idx as u32 };
-                                self.input.consume(length);
-                                return Some(Err(SyntaxError::UnexpectedToken(
-                                    self.file_id(),
-                                    invalid_byte,
-                                    invalid_position,
-                                )));
-                            }
-                            break 'number (TokenKind::LiteralInteger, length);
-                        }
-
-                        if let [b'.'] = self.input.peek(length, 1) {
-                            length += 1;
-                            length = read_digits_of_base(&self.input, length, 10);
-                        }
-
-                        if let float_exponent!() = self.input.peek(length, 1) {
-                            // Only include exponent if there are digits after it
-                            let mut exp_length = length + 1;
-                            if let number_sign!() = self.input.peek(exp_length, 1) {
-                                exp_length += 1;
-                            }
-                            let after_exp = read_digits_of_base(&self.input, exp_length, 10);
-                            if after_exp > exp_length {
-                                // There are digits after the exponent marker
-                                length = after_exp;
-                            }
-                        }
-
-                        (TokenKind::LiteralFloat, length)
-                    }
-                    [b'.', ..] => (TokenKind::Dot, 1),
-                    [unknown_byte, ..] => {
-                        let position = self.input.current_position();
-                        self.input.consume(1);
-
-                        return Some(Err(SyntaxError::UnrecognizedToken(self.file_id(), *unknown_byte, position)));
-                    }
-                    [] => {
-                        // We check for EOF before entering scripting section, so this should be
-                        // unreachable. If we ever land here it means an upstream invariant broke,
-                        // so signal EOF gracefully rather than panicking inside the lexer.
-                        return None;
-                    }
-                };
-
-                self.mode = match token_kind {
-                    TokenKind::DoubleQuote => LexerMode::DoubleQuoteString(Interpolation::None),
-                    TokenKind::Backtick => LexerMode::ShellExecuteString(Interpolation::None),
-                    TokenKind::CloseTag => LexerMode::Inline,
-                    TokenKind::HaltCompiler => LexerMode::Halt(HaltStage::LookingForLeftParenthesis),
-                    TokenKind::DocumentStart(document_kind) => {
-                        let body_offset = self.input.current_offset() + len;
-                        let interpolated = matches!(document_kind, DocumentKind::Heredoc);
-                        let indent = read_document_indentation(&self.input, body_offset, document_label, interpolated);
-
-                        LexerMode::DocumentString(document_kind, document_label, indent, Interpolation::None)
-                    }
-                    _ => LexerMode::Script,
-                };
-
-                let buffer = self.input.consume(len);
-                let end = self.input.current_position();
-
-                Some(Ok(self.token(token_kind, buffer, start, end)))
-            }
+            LexerMode::Script => self.advance_script(),
             LexerMode::DoubleQuoteString(interpolation) => match &interpolation {
                 Interpolation::None => {
                     let start = self.input.current_position();
@@ -1162,70 +728,6 @@ impl<'input> Lexer<'input> {
     }
 
     /// Fast path for scanning identifiers and keywords.
-    /// Called when we know the first byte is an identifier start character.
-    /// Returns (TokenKind, length) to allow proper mode switching.
-    #[inline]
-    fn scan_identifier_or_keyword_info(&self) -> (TokenKind, usize) {
-        let (mut length, ended_with_slash) = self.input.scan_identifier(0);
-
-        if !ended_with_slash {
-            match length {
-                6 if self.input.is_at(b"public(set)", true) => {
-                    return (TokenKind::PublicSet, 11);
-                }
-                7 if self.input.is_at(b"private(set)", true) => {
-                    return (TokenKind::PrivateSet, 12);
-                }
-                9 if self.input.is_at(b"protected(set)", true) => {
-                    return (TokenKind::ProtectedSet, 14);
-                }
-                _ => {}
-            }
-        }
-
-        if !ended_with_slash && let Some(kind) = internal::keyword::lookup_keyword(self.input.read(length)) {
-            return (kind, length);
-        }
-
-        let mut slashes = 0;
-        let mut last_was_slash = false;
-        loop {
-            match self.input.peek(length, 1) {
-                [b'a'..=b'z' | b'A'..=b'Z' | b'_' | 0x80..=0xFF] if last_was_slash => {
-                    length += 1;
-                    last_was_slash = false;
-                }
-                [b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | 0x80..=0xFF] if !last_was_slash => {
-                    length += 1;
-                }
-                [b'\\'] if !self.interpolating || self.brace_interpolating => {
-                    if last_was_slash {
-                        length -= 1;
-                        slashes -= 1;
-                        last_was_slash = false;
-                        break;
-                    }
-
-                    length += 1;
-                    slashes += 1;
-                    last_was_slash = true;
-                }
-                _ => {
-                    break;
-                }
-            }
-        }
-
-        if last_was_slash {
-            length -= 1;
-            slashes -= 1;
-        }
-
-        let kind = if slashes > 0 { TokenKind::QualifiedIdentifier } else { TokenKind::Identifier };
-
-        (kind, length)
-    }
-
     #[inline]
     fn token(&self, kind: TokenKind, value: &'input [u8], start: Position, _end: Position) -> Token<'input> {
         Token { kind, start, value }

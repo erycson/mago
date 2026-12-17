@@ -159,6 +159,26 @@ impl<'src> Input<'src> {
         self.offset
     }
 
+    /// Returns the whole input slice, whatever the position of the cursor.
+    #[inline(always)]
+    #[must_use]
+    pub const fn as_bytes(&self) -> &'src [u8] {
+        self.bytes
+    }
+
+    /// Moves the cursor to `offset`, clamped to the end of the input.
+    #[inline(always)]
+    pub const fn set_offset(&mut self, offset: usize) {
+        self.offset = if offset < self.length { offset } else { self.length };
+    }
+
+    /// Returns the absolute `Position` of the byte at `offset` in the input slice.
+    #[inline(always)]
+    #[must_use]
+    pub const fn position_at(&self, offset: usize) -> Position {
+        self.starting_position.forward(offset as u32)
+    }
+
     /// Returns `true` if the input slice is empty (length is zero).
     #[inline]
     #[must_use]
@@ -374,6 +394,26 @@ impl<'src> Input<'src> {
         // SAFETY: `start` and `self.offset` are both in `0..=len`, and `start <= self.offset` because
         // the loop only ever increments `self.offset` from its initial `start` value.
         unsafe { bytes.get_unchecked(start..self.offset) }
+    }
+
+    /// Returns the offset of the first byte at or after `from` that is not a whitespace, without moving the cursor.
+    #[inline(always)]
+    #[must_use]
+    pub fn whitespaces_end(&self, from: usize) -> usize {
+        let bytes = self.bytes;
+        let len = self.length;
+        let mut pos = from;
+
+        while pos < len {
+            // SAFETY: `pos < len` was just checked, so the index is in bounds.
+            let b = unsafe { *bytes.get_unchecked(pos) };
+            if !WHITESPACE_TABLE[b as usize] {
+                break;
+            }
+            pos += 1;
+        }
+
+        pos
     }
 
     /// Scans identifier characters starting at `offset_from_current` without consuming them.
