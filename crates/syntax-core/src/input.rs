@@ -400,20 +400,7 @@ impl<'src> Input<'src> {
     #[inline(always)]
     #[must_use]
     pub fn whitespaces_end(&self, from: usize) -> usize {
-        let bytes = self.bytes;
-        let len = self.length;
-        let mut pos = from;
-
-        while pos < len {
-            // SAFETY: `pos < len` was just checked, so the index is in bounds.
-            let b = unsafe { *bytes.get_unchecked(pos) };
-            if !WHITESPACE_TABLE[b as usize] {
-                break;
-            }
-            pos += 1;
-        }
-
-        pos
+        crate::utils::whitespace_end(self.bytes, from)
     }
 
     /// Scans identifier characters starting at `offset_from_current` without consuming them.

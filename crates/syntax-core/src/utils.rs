@@ -396,6 +396,110 @@ pub const fn is_part_of_identifier(byte: &u8) -> bool {
     IS_IDENT_PART[*byte as usize]
 }
 
+/// Sixteen bytes at a time, with SSE2, which every x86-64 CPU has: a mask with a bit set for each byte
+/// that is NOT in the class, so that the first byte out of it is `trailing_zeros` of the mask.
+#[cfg(target_arch = "x86_64")]
+mod block {
+    use std::arch::x86_64::__m128i;
+    use std::arch::x86_64::_mm_and_si128;
+    use std::arch::x86_64::_mm_cmpeq_epi8;
+    use std::arch::x86_64::_mm_cmpgt_epi8;
+    use std::arch::x86_64::_mm_cmplt_epi8;
+    use std::arch::x86_64::_mm_loadu_si128;
+    use std::arch::x86_64::_mm_movemask_epi8;
+    use std::arch::x86_64::_mm_or_si128;
+    use std::arch::x86_64::_mm_set1_epi8;
+    use std::arch::x86_64::_mm_setzero_si128;
+
+    #[inline(always)]
+    fn load(block: &[u8; 16]) -> __m128i {
+        // SAFETY: `block` is 16 readable bytes, and `_mm_loadu_si128` has no alignment requirement.
+        unsafe { _mm_loadu_si128(block.as_ptr().cast()) }
+    }
+
+    /// The bytes that are not a-z, A-Z, 0-9, `_` or >= 0x80.
+    #[inline(always)]
+    pub(super) fn not_identifier_part(block: &[u8; 16]) -> u32 {
+        // SAFETY: SSE2 is part of the x86-64 baseline, so these intrinsics are always available.
+        unsafe {
+            let bytes = load(block);
+            let lower = _mm_or_si128(bytes, _mm_set1_epi8(0x20));
+            let letter = _mm_and_si128(_mm_cmpgt_epi8(lower, _mm_set1_epi8(0x60)), _mm_cmplt_epi8(lower, _mm_set1_epi8(0x7b)));
+            let digit = _mm_and_si128(_mm_cmpgt_epi8(bytes, _mm_set1_epi8(0x2f)), _mm_cmplt_epi8(bytes, _mm_set1_epi8(0x3a)));
+            let underscore = _mm_cmpeq_epi8(bytes, _mm_set1_epi8(0x5f));
+            let high = _mm_cmplt_epi8(bytes, _mm_setzero_si128());
+            let part = _mm_or_si128(_mm_or_si128(letter, digit), _mm_or_si128(underscore, high));
+
+            !(_mm_movemask_epi8(part) as u32) & 0xFFFF
+        }
+    }
+
+    /// The bytes that are not a space, a tab, a line feed, a vertical tab, a form feed or a carriage return.
+    #[inline(always)]
+    pub(super) fn not_whitespace(block: &[u8; 16]) -> u32 {
+        // SAFETY: SSE2 is part of the x86-64 baseline, so these intrinsics are always available.
+        unsafe {
+            let bytes = load(block);
+            let control = _mm_and_si128(_mm_cmpgt_epi8(bytes, _mm_set1_epi8(0x08)), _mm_cmplt_epi8(bytes, _mm_set1_epi8(0x0e)));
+            let whitespace = _mm_or_si128(control, _mm_cmpeq_epi8(bytes, _mm_set1_epi8(0x20)));
+
+            !(_mm_movemask_epi8(whitespace) as u32) & 0xFFFF
+        }
+    }
+}
+
+/// Returns the offset of the first byte at or after `from` that is not a part of an identifier
+/// (see [`is_part_of_identifier`]), or the length of `bytes` if there is none.
+#[inline(always)]
+#[must_use]
+pub fn identifier_part_end(bytes: &[u8], from: usize) -> usize {
+    let mut pos = from;
+
+    #[cfg(target_arch = "x86_64")]
+    while let Some(Ok(block)) = bytes.get(pos..pos + 16).map(<&[u8; 16]>::try_from) {
+        let outside = block::not_identifier_part(block);
+        if outside != 0 {
+            return pos + outside.trailing_zeros() as usize;
+        }
+
+        pos += 16;
+    }
+
+    while let Some(byte) = bytes.get(pos)
+        && is_part_of_identifier(byte)
+    {
+        pos += 1;
+    }
+
+    pos
+}
+
+/// Returns the offset of the first byte at or after `from` that is not a whitespace (a space, a tab, a
+/// line feed, a vertical tab, a form feed or a carriage return), or the length of `bytes` if there is none.
+#[inline(always)]
+#[must_use]
+pub fn whitespace_end(bytes: &[u8], from: usize) -> usize {
+    let mut pos = from;
+
+    #[cfg(target_arch = "x86_64")]
+    while let Some(Ok(block)) = bytes.get(pos..pos + 16).map(<&[u8; 16]>::try_from) {
+        let outside = block::not_whitespace(block);
+        if outside != 0 {
+            return pos + outside.trailing_zeros() as usize;
+        }
+
+        pos += 16;
+    }
+
+    while let Some(byte) = bytes.get(pos)
+        && matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C)
+    {
+        pos += 1;
+    }
+
+    pos
+}
+
 /// Scans an identifier starting at `offset` in the byte slice and returns the length.
 ///
 /// Assumes the first byte is already validated as a start of identifier.
